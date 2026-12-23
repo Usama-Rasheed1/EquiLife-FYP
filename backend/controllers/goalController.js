@@ -80,6 +80,17 @@ async function getBaseValue(userId, goalType) {
   return value;
 }
 
+const HEALTHY_BMI = 18.5;
+
+/** Never sets a target that would take someone below a healthy weight. */
+async function checkWeightTarget(userId, goalType, direction, target) {
+  if (goalType !== 'weight' || direction !== 'decrease') return;
+  const { heightCm } = await User.findById(userId).select('heightCm').lean();
+  if (heightCm && target / (heightCm / 100) ** 2 < HEALTHY_BMI) {
+    throw new AppError(400, 'TARGET_TOO_LOW', 'Losing 10% would take you below a healthy weight for your height. Please talk to a doctor before losing weight.');
+  }
+}
+
 const findOwnGoal = async (req) => {
   const goal = await Goal.findOne({ _id: req.valid.params.goalId, userId: req.user.id });
   if (!goal) throw new AppError(404, 'NOT_FOUND', 'Goal not found');
@@ -108,15 +119,18 @@ exports.startGoal = async (req, res) => {
   const baseValue = await getBaseValue(userId, goalType);
   // Only weight can sensibly go either way.
   const direction = goalType === 'weight' && improvementDirection ? improvementDirection : template.improvementDirection;
+  const targetValue = calculateTargetValue(goalType, baseValue, direction);
+  await checkWeightTarget(userId, goalType, direction, targetValue);
+  const gain = goalType === 'weight' && direction === 'increase';
   const goal = new Goal({
     userId,
     goalType,
-    title: template.title,
-    description: template.description,
+    title: gain ? 'Gain Weight' : template.title,
+    description: gain ? 'Gain 10% of your body weight at a steady pace.' : template.description,
     metric: template.metric,
     improvementDirection: direction,
     baseValue,
-    targetValue: calculateTargetValue(goalType, baseValue, direction),
+    targetValue,
     currentValue: baseValue,
     progress: 0,
     status: 'in_progress',
@@ -157,10 +171,12 @@ exports.restartGoal = async (req, res) => {
   if (await isActiveType(goal.userId, goal.goalType)) throw new AppError(409, 'GOAL_ALREADY_ACTIVE', 'You already have an active goal of this type.');
 
   const baseValue = await getBaseValue(goal.userId, goal.goalType);
+  const targetValue = calculateTargetValue(goal.goalType, baseValue, goal.improvementDirection);
+  await checkWeightTarget(goal.userId, goal.goalType, goal.improvementDirection, targetValue);
   goal.set({
     previousCompletionAt: goal.completedAt,
     baseValue,
-    targetValue: calculateTargetValue(goal.goalType, baseValue, goal.improvementDirection),
+    targetValue,
     currentValue: baseValue,
     progress: 0,
     status: 'in_progress',

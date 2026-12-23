@@ -9,3 +9,14 @@ export const weekdayOf = (date = new Date()) => WEEKDAYS[(date.getDay() + 6) % 7
 export function startOfWeek(date = new Date()) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
 }
+
+/** Moves a day by a number of days. */
+export function addDays(day, count) {
+  const [y, m, d] = day.split('-').map(Number);
+  return toDay(new Date(y, m - 1, d + count));
+}
+/** For example "Mon 4 May". */
+export function readable(day, options = { weekday: 'short', day: 'numeric', month: 'short' }) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', options);
+}

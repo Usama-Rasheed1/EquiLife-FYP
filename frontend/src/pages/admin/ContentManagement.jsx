@@ -1,17 +1,10 @@
-import React from 'react';
-import Layout from '../../components/Layout';
+import { EmptyState, PageHeader } from '../../components/ui';
 
-const ContentManagement = () => {
+export default function ContentManagement() {
   return (
-    <Layout>
-      <div className="p-6">
-        <h1 className="text-2xl font-bold text-gray-800 mb-6">Content Management</h1>
-        <div className="bg-white rounded-lg shadow p-6">
-          <p className="text-gray-600">Content management features will be added here.</p>
-        </div>
-      </div>
-    </Layout>
+    <>
+      <PageHeader title="Content" />
+      <EmptyState title="This page has not been built yet">Nothing is monitored or managed here today.</EmptyState>
+    </>
   );
-};
-
-export default ContentManagement;
+}

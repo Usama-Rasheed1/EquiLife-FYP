@@ -1,48 +1,25 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import authService from '../services/authService';
 
-const initialState = {
-  fullName: null,
-  weight: null,
-  dob: null,
-  age: null,
-  profilePhoto: null,
-  role: null,
-  heightCm: null,
-  gender: null,
-};
+/** The signed-in person's profile, exactly as the server sends it. */
+export const loadProfile = createAsyncThunk('user/load', authService.getProfile);
+
+const initialState = { profile: null, error: null };
 
 const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    setUserData(state, action) {
-      const payload = action.payload || {};
-      if (payload.fullName !== undefined) state.fullName = payload.fullName;
-      if (payload.weight !== undefined) state.weight = payload.weight;
-      if (payload.dob !== undefined) state.dob = payload.dob;
-      if (payload.age !== undefined) state.age = payload.age;
-      if (payload.profilePhoto !== undefined) state.profilePhoto = payload.profilePhoto;
-      if (payload.role !== undefined) state.role = payload.role;
-      if (payload.heightCm !== undefined) state.heightCm = payload.heightCm;
-      if (payload.gender !== undefined) state.gender = payload.gender;
-    },
-    updateWeight(state, action) {
-      state.weight = action.payload;
-    },
-    updateDob(state, action) {
-      state.dob = action.payload;
-    },
-    updateAge(state, action) {
-      state.age = action.payload;
-    },
-    updateProfilePhoto(state, action) {
-      state.profilePhoto = action.payload;
-    },
-    clearUserData(state) {
-      return initialState;
-    },
+    setProfile: (state, action) => { state.profile = action.payload; state.error = null; },
+    clearUserData: () => initialState,
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(loadProfile.pending, (state) => { state.error = null; })
+      .addCase(loadProfile.fulfilled, (state, action) => { state.profile = action.payload; })
+      .addCase(loadProfile.rejected, (state, action) => { state.error = action.error.message; });
   },
 });
 
-export const { setUserData, updateWeight, updateDob, updateAge, updateProfilePhoto, clearUserData } = userSlice.actions;
+export const { setProfile, clearUserData } = userSlice.actions;
 export default userSlice.reducer;

@@ -162,7 +162,7 @@ Limits: 10 messages and 40 other events every 10 seconds. Groups: The Lounge, Mi
 
 | What | Limit |
 |---|---|
-| Everything together | 300 a minute per address |
+| Everything together | 1,000 a minute per address |
 | Asking for a code, signing up | 10 in 10 minutes per address |
 | Checking a code | 20 in 15 minutes per address and email |
 | Failed sign-ins | 10 in 15 minutes per address and email, 50 per address |

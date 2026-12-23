@@ -1,191 +1,53 @@
-import { useState } from "react";
-import { Eye, EyeClosed } from "lucide-react";
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import OTPVerification from "../components/OTPVerification";
-import { startSession } from "../lib/session";
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import AuthPage from '../components/public/AuthPage';
+import OTPVerification from '../components/OTPVerification';
+import { Button, Field, Notice, PasswordField } from '../components/ui';
+import { afterSignIn } from '../lib/roles';
+import { getToken, startSession } from '../lib/session';
+import authService from '../services/authService';
 
-const Signin = () => {
-  const [showPassword, setShowPassword] = useState(false);
+export default function Signin() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [showOTPVerification, setShowOTPVerification] = useState(false);
-  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  // Only when the page opens: signing in stores a token too, and then goes somewhere itself
+  const [alreadyIn] = useState(() => Boolean(getToken()));
 
-  const handleSubmit = async (e) => {
+  const enter = (role) => navigate(afterSignIn(role, params.get('next')), { replace: true });
+
+  const submit = async (e) => {
     e.preventDefault();
-    setError(null);
-    setLoading(true);
+    setError('');
+    setBusy(true);
     try {
-      const res = await axios.post(`${import.meta.env.VITE_BACKEND_BASE_URL}/api/auth/login`, { email, password });
-      const data = res.data;
-
-      if (data.accessToken) {
-        startSession(data.accessToken);
-      }
-
-      // Redirect based on role
-      if (data.role === 'admin' || data.role === 'super admin') {
-        navigate('/admin/dashboard');
-      } else {
-        navigate('/dashboard');
-      }
+      const { accessToken, role } = await authService.login(email, password);
+      startSession(accessToken);
+      enter(role);
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Login failed';
-      const status = err?.response?.status;
-
-      // If email not verified, show OTP verification screen
-      if (status === 403 && err?.response?.data?.requiresOTPVerification) {
-        setError('Please verify your email first.');
-        setShowOTPVerification(true);
-      } else {
-        setError(msg);
-      }
-      console.error(err);
-    } finally {
-      setLoading(false);
+      if (err.data?.requiresOTPVerification) setVerifying(true);
+      else setError(err.message);
+      setBusy(false);
     }
   };
 
-  const handleOTPSuccess = () => {
-    // OTP verified, try to login again or redirect
-    navigate("/dashboard");
-  };
-
-  const handleBackToSignin = () => {
-    setShowOTPVerification(false);
-    setError(null);
-    setPassword('');
-  };
-
+  if (alreadyIn) return <Navigate to="/dashboard" replace />;
+  if (verifying) return <OTPVerification email={email} onSuccess={(res) => enter(res.role)} onBack={() => { setVerifying(false); setPassword(''); }} backLabel="Back to sign in" />;
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{
-        background:
-          "linear-gradient(90deg, rgba(74,144,226,0) 0%, rgba(74,144,226,0.5) 30%, rgba(74,144,226,1) 85%, rgba(74,144,226,1) 100%)",
-      }}
-    >
-      {showOTPVerification ? (
-        <OTPVerification
-          email={email}
-          onSuccess={handleOTPSuccess}
-          onBackToSignup={handleBackToSignin}
-        />
-      ) : (
-        <div
-          className="bg-white shadow-lg rounded-xl flex w-full max-w-4xl overflow-hidden"
-          style={{ minHeight: "550px" }}
-        >
-        <div className="w-1/2 p-8 flex flex-col justify-center">
-          <img
-            src="./logo.jpeg"
-            alt="EquiLife Logo"
-            style={{ height: "60px", width: "67px" }}
-          />
-          <h1 className="text-2xl font-bold pl-2 mb-2">Welcome back!</h1>
-          <p className="pl-2 mb-6 text-gray-600 text-sm">
-            Sign in to track your mind, body, and progress
-          </p>
-
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium mb-1">
-                Email
-              </label>
-              <input
-                type="email"
-                id="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your mail address"
-                className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium mb-1"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
-                  className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  className="absolute inset-y-0 right-2 flex items-center text-gray-500"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                  }}
-                >
-                  {showPassword ? <Eye /> : <EyeClosed />}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end">
-              <a href="/forgot-password" className="text-sm text-blue-600 hover:underline">
-                Forgot your password?
-              </a>
-            </div>
-
-            <div>
-              {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full cursor-pointer text-white py-2 px-4 rounded-md transition duration-200 disabled:opacity-60"
-                style={{ backgroundColor: "rgba(74,144,226,1)" }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.backgroundColor = "rgba(40,96,170,1)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.backgroundColor = "rgba(74,144,226,1)")
-                }
-              >
-                {loading ? 'Logging in...' : 'Login'}
-              </button>
-            </div>
-          </form>
-
-          <div className="mt-6 text-center text-sm">
-            <p>
-              Don't have an account?
-              <a href="/signup" className=" ml-2 text-blue-600 hover:underline">
-                Register here
-              </a>
-            </p>
-          </div>
-        </div>
-        <div className="w-1/2 flex items-center justify-center">
-          <img
-            src="/signin.webp"
-            alt="Login Visual"
-            className="h-[60%] w-full object-contain"
-          />
-        </div>
-      </div>
-      )}
-    </div>
+    <AuthPage title="Welcome back" intro="Sign in to see how your week is going." footer={<>New here? <Link className="link" to="/signup">Create an account</Link></>}>
+      {params.get('ended') && !error && <Notice className="mb-5">You were signed out. Sign in again to continue.</Notice>}
+      {params.get('reset') && !error && <Notice kind="good" className="mb-5">Your password has changed. Sign in with the new one.</Notice>}
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <PasswordField label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <p><Link className="link" to="/forgot-password">Forgot your password?</Link></p>
+        {error && <Notice kind="bad">{error}</Notice>}
+        <Button type="submit" busy={busy} className="w-full">Sign in</Button>
+      </form>
+    </AuthPage>
   );
-};
-
-export default Signin;
+}

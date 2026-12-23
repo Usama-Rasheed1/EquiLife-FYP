@@ -1,150 +1,35 @@
-import React, { useState } from "react";
-import GroupItem from "../components/GroupItem";
-import ChatWindow from "../components/ChatWindow";
-import Layout from "../components/Layout";
-import useSocket from "../hooks/useSocket";
+import { useSearchParams } from 'react-router-dom';
+import useSocket from '../hooks/useSocket';
+import ChatWindow from '../components/ChatWindow';
+import { EmptyState } from '../components/ui';
+import { GROUPS } from '../lib/groups';
 
-const Community = () => {
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [showMobileGroups, setShowMobileGroups] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const { me, isConnected, connectionError, messages, typingUsers, hasMore, loadOlder, sendMessage, startTyping, stopTyping } = useSocket(selectedGroup?.id);
-
-  // static predefined groups (not stored in DB)
-  const groups = [
-    { id: 'The Lounge', avatar: '/theLounge.png', name: 'The Lounge', message: 'General discussion'},
-    { id: 'Mind Matters', avatar: '/mindMatters.png', name: 'Mind Matters', message: 'Mental Health Group'},
-    { id: 'Fit Focus', avatar: '/fitFocus.svg', name: 'Fit Focus', message: 'Fitness and Exercise'},
-    { id: 'Nutrition Corner', avatar: '/nutritionCorner.svg', name: 'Nutrition Corner', message: 'Healthy Eating Tips'},
-    { id: 'Meditation Group', avatar: '/meditation.png', name: 'Meditation Group', message: 'Daily meditation reminder'}
-  ];
-
-  const filteredGroups = groups.filter((group) =>
-    group.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const handleGroupSelect = (group) => {
-    setSelectedGroup(group);
-    setShowMobileGroups(false);
-  };
-
-  const renderGroupItem = (group) => (
-    <div
-      key={group.id}
-      onClick={() => handleGroupSelect(group)}
-      className={`flex items-center justify-between p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-100 ${selectedGroup?.id === group.id ? 'bg-gray-100' : ''}`}
-    >
-      <div className="flex items-center gap-3">
-        <img
-          src={group.avatar}
-          alt={`${group.name} avatar`}
-          className="w-12 h-12 rounded-full object-cover"
-          onError={(e) => { e.target.src = '/user.jpg'; }}
-        />
-        <div className="flex-1 min-w-0">
-          <h3 className={`font-medium text-sm ${selectedGroup?.id === group.id ? 'font-bold' : ''}`}>
-            {group.name}
-          </h3>
-          <p className="text-xs text-gray-500 truncate">{group.message}</p>
-        </div>
-      </div>
-      
-    </div>
-  );
+export default function Community() {
+  const [params, setParams] = useSearchParams();
+  const group = GROUPS.find((g) => g.id === params.get('group'));
+  const chat = useSocket(group?.id);
 
   return (
-    <Layout>
-      <div className="flex h-full bg-white min-h-0 relative">
-        {connectionError && (
-          <div className="fixed top-20 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 text-sm">
-            Connection Error: {connectionError}
-          </div>
-        )}
-
-        {/* Mobile toggle */}
-        <button
-          onClick={() => setShowMobileGroups(!showMobileGroups)}
-          className="lg:hidden fixed top-20 left-4 z-30 cursor-pointer text-white p-2 rounded-lg shadow-lg hover:shadow-xl transition-colors"
-        >
-          <img src="/group_icon.png" alt="Groups" className="w-5 h-5" />
-        </button>
-
-        {showMobileGroups && (
-          <div className="lg:hidden fixed inset-0 bg-black bg-opacity-25 z-40" onClick={() => setShowMobileGroups(false)} />
-        )}
-
-        {/* Mobile panel */}
-        <div className={`lg:hidden fixed inset-y-0 left-0 z-50 w-80 bg-white transform transition-transform duration-300 ease-in-out ${showMobileGroups ? 'translate-x-0' : '-translate-x-full'}`}>
-          <div className="flex flex-col h-full">
-            <div className="p-4 border-b border-gray-200 flex-shrink-0 bg-blue-400">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-white">Groups</h2>
-                <button onClick={() => setShowMobileGroups(false)} className="text-white hover:bg-blue-500 rounded-md p-1 transition-colors">
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+    <>
+      <title>{`${group ? group.id : 'Community'} | EquiLife`}</title>
+      <div className="grid h-[calc(100dvh-10.5rem)] min-h-96 overflow-hidden rounded-panel border border-line bg-surface lg:h-[calc(100dvh-5rem)] lg:grid-cols-[18rem_1fr]">
+        <section aria-labelledby="groups" className={`overflow-y-auto border-line lg:block lg:border-r ${group ? 'hidden' : ''}`}>
+          <h1 id="groups" className="px-5 pb-3 pt-5 text-2xl font-bold">Community</h1>
+          <ul>
+            {GROUPS.map((g) => (
+              <li key={g.id}>
+                <button type="button" aria-current={g === group || undefined} onClick={() => setParams({ group: g.id })} className={`flex w-full items-center gap-3 px-5 py-3 text-left -outline-offset-3 ${g === group ? 'bg-sky-soft' : 'hover:bg-page'}`}>
+                  <img src={g.image} alt="" className="size-11 rounded-full object-cover" />
+                  <span><span className="block font-bold">{g.id}</span><span className="block text-sm text-ink-soft">{g.about}</span></span>
                 </button>
-              </div>
-              <div className="relative mt-4">
-                <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <input
-                  type="text"
-                  placeholder="Search groups..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto max-h-full pb-4">
-              {filteredGroups.map(renderGroupItem)}
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop panel */}
-        <div className="hidden lg:flex lg:w-1/4 bg-white border-r border-gray-200 flex-col min-h-0">
-          <div className="p-4 border-b border-gray-200 flex-shrink-0">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">Groups</h2>
-            </div>
-            <div className="relative">
-              <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Search groups..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto max-h-full" style={{ paddingBottom: '110px' }}>
-            {filteredGroups.map(renderGroupItem)}
-          </div>
-        </div>
-
-        {/* Chat window */}
-        <div className="flex-1 flex flex-col w-full lg:w-auto min-h-0">
-          <ChatWindow
-            group={selectedGroup}
-            messages={messages.map((m) => ({ ...m, isOwn: m.senderId === me?.userId }))}
-            hasMore={hasMore}
-            loadOlder={loadOlder}
-            typingUsers={typingUsers.map((u) => u.sender)}
-            sendMessage={sendMessage}
-            startTyping={startTyping}
-            stopTyping={stopTyping}
-            isConnected={isConnected}
-          />
-        </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {group ? <ChatWindow key={group.id} group={group} chat={chat} onBack={() => setParams({})} /> : (
+          <div className="hidden place-items-center p-8 lg:grid"><EmptyState title="Choose a group to read and write">Everyone with an account can join. Be kind, and report messages that are not.</EmptyState></div>
+        )}
       </div>
-    </Layout>
+    </>
   );
-};
-
-export default Community;
+}

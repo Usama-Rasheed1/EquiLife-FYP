@@ -37,8 +37,8 @@ const limiter = ({ minutes, limit, message, key = byIp, ...rest }) =>
 const WAIT = 'Too many attempts. Please wait a few minutes and try again.';
 
 module.exports = {
-  /** Every request, as a safety net. */
-  apiLimiter: limiter({ minutes: 1, limit: 300, message: 'Too many requests. Please slow down.' }),
+  /** Every request, as a safety net. High, because a campus or a mobile network can share one address. */
+  apiLimiter: limiter({ minutes: 1, limit: 1000, message: 'Too many requests. Please slow down.' }),
   /** Anything that sends an email. Each account also has its own hourly cap. */
   otpRequestLimiter: limiter({ minutes: 10, limit: 10, message: WAIT }),
   otpVerifyLimiter: limiter({ minutes: 15, limit: 20, key: byIpAndEmail, message: WAIT }),

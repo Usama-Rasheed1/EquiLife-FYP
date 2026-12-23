@@ -139,6 +139,15 @@ describe('goals', () => {
     assert.equal((await as(a).del(`/api/goals/${body.goal._id}`)).status, 200);
   });
 
+  test('a weight goal never aims below a healthy weight, and can go up', async () => {
+    const a = await makeUser({ weightKg: 55, heightCm: 170 });
+    const down = await as(a).post('/api/goals/start', { goalType: 'weight', improvementDirection: 'decrease' });
+    assert.deepEqual([down.status, down.body.code], [400, 'TARGET_TOO_LOW']);
+    const up = await as(a).post('/api/goals/start', { goalType: 'weight', improvementDirection: 'increase' });
+    assert.deepEqual([up.status, up.body.goal.title], [201, 'Gain Weight']);
+    assert.ok(Math.abs(up.body.goal.targetValue - 60.5) < 0.001);
+  });
+
   test('exercise moves the calories goal', async () => {
     const a = await makeUser();
     const run = await ExercisePredefined.create({ name: 'Run', type: 'continuous', caloriesPerMinute: 10 });
