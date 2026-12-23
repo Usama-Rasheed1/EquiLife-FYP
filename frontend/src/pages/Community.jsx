@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import GroupItem from "../components/GroupItem";
 import ChatWindow from "../components/ChatWindow";
 import Layout from "../components/Layout";
@@ -8,7 +8,7 @@ const Community = () => {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [showMobileGroups, setShowMobileGroups] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const { joinGroup, leaveGroup, isConnected, connectionError, messages, typingUsers, sendMessage, startTyping, stopTyping } = useSocket();
+  const { me, isConnected, connectionError, messages, typingUsers, hasMore, loadOlder, sendMessage, startTyping, stopTyping } = useSocket(selectedGroup?.id);
 
   // static predefined groups (not stored in DB)
   const groups = [
@@ -23,23 +23,10 @@ const Community = () => {
     group.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleGroupSelect = async (group) => {
-    if (selectedGroup) leaveGroup();
+  const handleGroupSelect = (group) => {
     setSelectedGroup(group);
-    if (group && isConnected) await joinGroup(group.id);
     setShowMobileGroups(false);
   };
-
-  useEffect(() => {
-    if (selectedGroup && isConnected) {
-      // fire-and-forget; joinGroup handles its own async flow
-      joinGroup(selectedGroup.id).catch((e) => console.error('Failed to join group from effect', e));
-    }
-  }, [isConnected, selectedGroup?.id]);
-
-  useEffect(() => {
-    return () => { if (selectedGroup) leaveGroup(); };
-  }, []);
 
   const renderGroupItem = (group) => (
     <div
@@ -145,8 +132,10 @@ const Community = () => {
         <div className="flex-1 flex flex-col w-full lg:w-auto min-h-0">
           <ChatWindow
             group={selectedGroup}
-            messages={messages}
-            typingUsers={typingUsers}
+            messages={messages.map((m) => ({ ...m, isOwn: m.senderId === me?.userId }))}
+            hasMore={hasMore}
+            loadOlder={loadOlder}
+            typingUsers={typingUsers.map((u) => u.sender)}
             sendMessage={sendMessage}
             startTyping={startTyping}
             stopTyping={stopTyping}

@@ -49,13 +49,20 @@ const userSchema = new mongoose.Schema({
   // Email verification status (required for OTP flow)
   isVerified: { type: Boolean, default: false },
   // User role for access control
-  role: { type: String, enum: ["user", "admin", "super admin", "superadmin"], default: "user" }
-}, { timestamps: true });
+  role: { type: String, enum: ["user", "admin", "super admin", "superadmin"], default: "user" },
+  // Goes up when the password changes, which ends every earlier session
+  tokenVersion: { type: Number, default: 0 }
+}, {
+  timestamps: true,
+  // Never send these to a client, whatever the route selects
+  toJSON: { transform: (_doc, ret) => { delete ret.password; delete ret.tokenVersion; delete ret.__v; return ret; } }
+});
 
 // hash password automatically when created/changed
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
   this.password = await bcrypt.hash(this.password, 10);
+  if (!this.isNew) this.tokenVersion = (this.tokenVersion || 0) + 1;
   next();
 });
 

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import AppModal from "./AppModal";
+import { replaceToken } from "../lib/session";
+import { resizePhoto } from "../lib/photo";
 import axios from "axios";
 import { Eye, EyeOff, ChevronDown, ChevronUp } from "lucide-react";
 import { useDispatch } from 'react-redux';
@@ -98,19 +100,10 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
 
     setUploadingPhoto(true);
     try {
-      // Convert to base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result;
-        setProfilePhoto(base64String);
-        setProfilePhotoFile(base64String);
-        setUploadingPhoto(false);
-      };
-      reader.onerror = () => {
-        setMessage({ type: 'error', text: 'Error reading image file' });
-        setUploadingPhoto(false);
-      };
-      reader.readAsDataURL(file);
+      const photo = await resizePhoto(file);
+      setProfilePhoto(photo);
+      setProfilePhotoFile(photo);
+      setUploadingPhoto(false);
     } catch (error) {
       console.error('Error processing image:', error);
       setMessage({ type: 'error', text: 'Error processing image' });
@@ -125,8 +118,8 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
   const passwordRequired = newPass.length > 0 || confirmPass.length > 0 || currentPass.length > 0;
   const passwordValid =
     currentPass.length > 0 && 
-    newPass.length >= 5 && 
-    confirmPass.length >= 5 && 
+    newPass.length >= 8 && 
+    confirmPass.length >= 8 && 
     newPass === confirmPass;
 
   // Save button validation
@@ -162,7 +155,7 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
         dob: dob || undefined,
         heightCm: height ? Number(height) : undefined,
         weightKg: weight ? Number(weight) : undefined,
-        profilePhoto: profilePhotoFile || (profilePhoto && profilePhoto.startsWith('data:image') ? profilePhoto : undefined),
+        profilePhoto: profilePhotoFile || undefined,
       };
       await axios.put(profileUrl, profilePayload, { headers: { Authorization: `Bearer ${token}` } });
 
@@ -173,10 +166,11 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
           currentPassword: currentPass,
           newPassword: newPass,
         };
-        await axios.post(changePasswordUrl, passwordPayload, { 
+        const changed = await axios.post(changePasswordUrl, passwordPayload, { 
           headers: { Authorization: `Bearer ${token}` } 
         });
         
+        replaceToken(changed.data.accessToken);
         // Clear password fields on success
         setCurrentPass("");
         setNewPass("");
@@ -227,12 +221,7 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
         onClose();
       }, 800);
     } catch (err) {
-      let msg = err?.response?.data?.message || 'Failed to update profile';
-      
-      // Check if it's a password change error (incorrect current password, etc)
-      if (err?.response?.status === 401 || err?.response?.data?.message?.toLowerCase().includes('password')) {
-        msg = 'Incorrect current password or password update failed';
-      }
+      const msg = err?.response?.data?.message || 'Failed to update profile';
       
       setMessage({ type: 'error', text: msg });
       setSaving(false);
@@ -389,9 +378,9 @@ const ProfileSettingsModal = ({ isOpen, onClose, userData, onSaved }) => {
                 >
                   {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
                 </div>
-                {newPass && newPass.length < 5 && (
+                {newPass && newPass.length < 8 && (
                   <p className="text-xs text-red-500 mt-1">
-                    Password must be at least 5 characters.
+                    Password must be at least 8 characters.
                   </p>
                 )}
               </div>

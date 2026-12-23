@@ -1,29 +1,16 @@
-const crypto = require("crypto");
+const crypto = require('node:crypto');
+const { otpSecret } = require('../config/env');
 
+const generateOTP = () => String(crypto.randomInt(100000, 1000000));
 
-const generateOTP = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+/** Keyed hash bound to the user and purpose. Useless without the server's secret. */
+const hashOTP = (code, userId, purpose) =>
+  crypto.createHmac('sha256', otpSecret()).update(`${userId}:${purpose}:${code}`).digest('hex');
+
+const matchesOTP = (code, userId, purpose, storedHash) => {
+  const given = Buffer.from(hashOTP(code, userId, purpose), 'hex');
+  const stored = Buffer.from(storedHash || '', 'hex');
+  return given.length === stored.length && crypto.timingSafeEqual(given, stored);
 };
 
-const hashOTP = (otp) => {
-  return crypto.createHash("sha256").update(otp).digest("hex");
-};
-
-const verifyOTP = (plainOTP, hashedOTP) => {
-  const hash = crypto.createHash("sha256").update(plainOTP).digest("hex");
-  return crypto.timingSafeEqual(
-    Buffer.from(hash),
-    Buffer.from(hashedOTP)
-  );
-};
-
-const getOTPExpiryTime = () => {
-  return new Date(Date.now() + 5 * 60 * 1000);
-};
-
-module.exports = {
-  generateOTP,
-  hashOTP,
-  verifyOTP,
-  getOTPExpiryTime,
-};
+module.exports = { generateOTP, hashOTP, matchesOTP };

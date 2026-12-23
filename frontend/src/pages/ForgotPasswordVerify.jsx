@@ -34,7 +34,7 @@ const ForgotPasswordVerify = () => {
       setSuccess('Password updated successfully. Redirecting to login...');
       setTimeout(() => navigate('/signin'), 1200);
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Failed to reset password';
+      const msg = err.message;
       setError(msg);
     } finally { setResetLoading(false); }
   };
@@ -43,7 +43,7 @@ const ForgotPasswordVerify = () => {
     <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'linear-gradient(90deg, rgba(74,144,226,0) 0%, rgba(74,144,226,0.5) 30%, rgba(74,144,226,1) 85%, rgba(74,144,226,1) 100%)' }}>
       <div className="w-full max-w-4xl">
         {!verified ? (
-          <OTPVerification email={email} verifyFunc={authService.verifyResetOTP} expectToken={false} title="Reset Password" subtitle="Enter the 6-digit code sent to" onSuccess={handleOtpSuccess} onBackToSignup={() => navigate('/forgot-password')} />
+          <OTPVerification email={email} verifyFunc={authService.verifyResetOTP} resendFunc={authService.requestPasswordReset} expectToken={false} title="Reset Password" subtitle="Enter the 6-digit code sent to" onSuccess={handleOtpSuccess} onBackToSignup={() => navigate('/forgot-password')} />
         ) : (
           <div className="bg-white shadow-lg rounded-xl flex w-full max-w-4xl overflow-hidden" style={{ minHeight: '400px' }}>
             <div className="w-1/2 p-8 flex flex-col justify-center">

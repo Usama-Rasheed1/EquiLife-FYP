@@ -3,7 +3,7 @@ import { Eye, EyeClosed } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import OTPVerification from "../components/OTPVerification";
-import authService from "../services/authService";
+import { startSession } from "../lib/session";
 
 const Signin = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +23,7 @@ const Signin = () => {
       const data = res.data;
 
       if (data.accessToken) {
-        try { localStorage.setItem('authToken', data.accessToken); } catch (err) { console.error(err); }
+        startSession(data.accessToken);
       }
 
       // Redirect based on role

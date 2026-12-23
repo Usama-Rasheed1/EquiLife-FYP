@@ -65,8 +65,8 @@ const ContentAdminManagement = () => {
       return;
     }
 
-    if (formData.password.length < 5) {
-      setFormError('Password must be at least 5 characters');
+    if (formData.password.length < 8) {
+      setFormError('Password must be at least 8 characters');
       return;
     }
 
@@ -342,10 +342,10 @@ const ContentAdminManagement = () => {
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Minimum 5 characters"
+                placeholder="Minimum 8 characters"
                 disabled={creating}
               />
-              <p className="text-xs text-gray-500 mt-1">Password must be at least 5 characters</p>
+              <p className="text-xs text-gray-500 mt-1">Password must be at least 8 characters</p>
             </div>
           </div>
 

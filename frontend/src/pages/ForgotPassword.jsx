@@ -24,7 +24,7 @@ const ForgotPassword = () => {
       setSuccess('Verification code sent to your email');
       navigate('/forgot-password/verify-otp', { state: { email } });
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Failed to send verification code';
+      const msg = err.message;
       setError(msg);
     } finally { setLoading(false); }
   };

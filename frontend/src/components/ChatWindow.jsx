@@ -4,7 +4,7 @@ import EmojiPicker from "emoji-picker-react";
 import axios from "axios";
 import AppModal from "./AppModal";
 
-export default function ChatWindow({ group, messages = [], typingUsers = [], sendMessage, startTyping, stopTyping, isConnected }) {
+export default function ChatWindow({ group, messages = [], typingUsers = [], sendMessage, startTyping, stopTyping, isConnected, hasMore, loadOlder }) {
   const [showPicker, setShowPicker] = useState(false);
   const [message, setMessage] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -76,7 +76,7 @@ export default function ChatWindow({ group, messages = [], typingUsers = [], sen
   // Scroll to bottom when new messages arrive
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages.at(-1)?.id]);
 
   // Initialize reported message ids from server-provided flag
   useEffect(() => {
@@ -147,12 +147,12 @@ export default function ChatWindow({ group, messages = [], typingUsers = [], sen
 
     // Send message via Socket.IO (await ack)
     try {
-      const ok = await sendMessage(group.id, message);
+      const { ok, error } = await sendMessage(group.id, message);
       if (ok) {
         setMessage("");
         setShowPicker(false);
       } else {
-        console.error('Failed to send message');
+        setToastMessage(error || 'Your message was not sent. Please try again.');
       }
     } catch (err) {
       console.error('Failed to send message', err);
@@ -380,6 +380,13 @@ export default function ChatWindow({ group, messages = [], typingUsers = [], sen
 
       {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto bg-gray-50 p-4 space-y-4">
+        {hasMore && (
+          <div className="flex justify-center">
+            <button type="button" onClick={() => loadOlder().catch((err) => setToastMessage(err.message))} className="text-sm text-blue-600 hover:underline">
+              Load earlier messages
+            </button>
+          </div>
+        )}
         {displayMessages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <p className="text-gray-400">No messages yet. Start the conversation!</p>

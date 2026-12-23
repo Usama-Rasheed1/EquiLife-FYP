@@ -1,16 +1,15 @@
-const express = require('express');
-const router = express.Router();
-const { createMessage, getMessages, reportAbuse, getMessage } = require('../controllers/messageController');
+const router = require('express').Router();
+const controller = require('../controllers/messageController');
 const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { chat, params } = require('../validation/schemas');
+const { messageLimiter, reportLimiter } = require('../middleware/rateLimiters');
 
-router.post('/', createMessage);
-// allow public GET of messages; controller will optionally use req.user if present
-router.get('/', getMessages);
+router.use(verifyToken);
 
-// Get single message (optional auth via token header)
-router.get('/:messageId', getMessage);
-
-// Report abuse (authenticated)
-router.post('/:messageId/report-abuse', verifyToken, reportAbuse);
+router.post('/', messageLimiter, validate({ body: chat.create }), controller.createMessage);
+router.get('/', validate({ query: chat.list }), controller.getMessages);
+router.get('/:messageId', validate({ params: params('messageId') }), controller.getMessage);
+router.post('/:messageId/report-abuse', reportLimiter, validate({ params: params('messageId') }), controller.reportAbuse);
 
 module.exports = router;

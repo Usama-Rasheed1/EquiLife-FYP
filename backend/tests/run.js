@@ -40,7 +40,10 @@ function installedMongod() {
   // touches a MongoDB service that is already running on this machine.
   const systemBinary = installedMongod();
   const mongo = await MongoMemoryServer.create(
-    systemBinary ? { binary: { systemBinary, checkMD5: false } } : {}
+    {
+      instance: { launchTimeout: 60000 }, // slow to start when the machine is busy
+      ...(systemBinary && { binary: { systemBinary, checkMD5: false } }),
+    }
   );
   const child = spawn(
     process.execPath,

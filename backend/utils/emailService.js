@@ -1,11 +1,10 @@
 const nodemailer = require("nodemailer");
+const { isProduction } = require("../config/env");
+
 const getTransporter = () => {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
 
   if (!SMTP_HOST || !SMTP_PORT) {
-    console.warn(
-      "[EMAIL] SMTP not configured. Email sending will log to console only."
-    );
     return null;
   }
 
@@ -22,7 +21,20 @@ const getTransporter = () => {
   });
 };
 
-const generateOTPTemplate = (otp) => {
+const COPY = {
+  verify: {
+    subject: "EquiLife: Email Verification Code",
+    heading: "EquiLife Email Verification",
+    intro: "Thank you for signing up! Please verify your email address using the code below:",
+  },
+  reset: {
+    subject: "EquiLife: Password Reset Code",
+    heading: "EquiLife Password Reset",
+    intro: "Use the code below to choose a new password:",
+  },
+};
+
+const generateOTPTemplate = (otp, copy) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -42,10 +54,10 @@ const generateOTPTemplate = (otp) => {
     <body>
       <div class="container">
         <div class="header">
-          <h1>EquiLife Email Verification</h1>
+          <h1>${copy.heading}</h1>
         </div>
         <div class="content">
-          <p>Thank you for signing up! Please verify your email address using the code below:</p>
+          <p>${copy.intro}</p>
           <div class="otp-box">
             <div class="otp-code">${otp}</div>
           </div>
@@ -61,14 +73,18 @@ const generateOTPTemplate = (otp) => {
   `;
 };
 
-
-const sendOTPEmail = async (to, otp) => {
+/** Mails a code. Returns false instead of throwing when it cannot be sent. */
+const sendOTPEmail = async (to, otp, purpose = "verify") => {
+  const copy = COPY[purpose];
   const transporter = getTransporter();
 
   if (!transporter) {
-    console.log(
-      `[EMAIL FALLBACK] OTP for ${to}: ${otp} (expires in 5 minutes)`
-    );
+    if (isProduction()) {
+      console.error("[email] SMTP is not configured, so no code was sent.");
+      return false;
+    }
+    // Development only: lets you sign up without a mail server.
+    console.log(`[email] SMTP not configured. Code for ${to}: ${otp}`);
     return true;
   }
 
@@ -76,12 +92,13 @@ const sendOTPEmail = async (to, otp) => {
     await transporter.sendMail({
       from: process.env.SMTP_FROM || `"EquiLife" <${process.env.SMTP_USER}>`,
       to,
-      subject: "EquiLife: Email Verification Code",
-      html: generateOTPTemplate(otp),
+      subject: copy.subject,
+      text: `${copy.intro}\n\n${otp}\n\nThis code expires in 5 minutes. If you did not ask for it, ignore this email.`,
+      html: generateOTPTemplate(otp, copy),
     });
     return true;
   } catch (err) {
-    console.error("[EMAIL ERROR] Failed to send OTP email:", err);
+    console.error("[email] sending failed:", err.message);
     return false;
   }
 };

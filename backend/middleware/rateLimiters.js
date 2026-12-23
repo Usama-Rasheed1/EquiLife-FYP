@@ -1,50 +1,54 @@
-const rateLimit = require("express-rate-limit");
+const net = require('node:net');
+const { rateLimit } = require('express-rate-limit');
 
-/**
- * Rate limiter for OTP requests (signup, resend)
- * Max 3 requests per 10 minutes per IP
- */
-const otpRequestLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 3, // Max 3 requests
-  message:
-    "Too many OTP requests. Please try again later (max 3 per 10 minutes).",
-  standardHeaders: true, // Return rate limit info in `RateLimit-*` headers
-  legacyHeaders: false, // Disable `X-RateLimit-*` headers
-  skip: (req) => process.env.NODE_ENV === "test", // Skip rate limiting in test env
-});
+const MINUTE = 60 * 1000;
 
-/**
- * Rate limiter for OTP verification attempts
- * Max 5 verification attempts per 15 minutes per email
- */
-const otpVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Max 5 verification attempts
-  keyGenerator: (req) => req.body.email || req.ip, // Use email as key
-  message:
-    "Too many OTP verification attempts. Please try again later (max 5 per 15 minutes).",
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => process.env.NODE_ENV === "test",
-});
+// Off in tests, except in the tests that check the limits themselves.
+const skip = () => process.env.NODE_ENV === 'test' && process.env.TEST_RATE_LIMITS !== 'on';
 
-/**
- * Rate limiter for login attempts
- * Max 20 login attempts per 15 minutes per IP (increased for development)
- */
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === "production" ? 5 : 20, // 5 in production, 20 in development
-  message:
-    "Too many login attempts. Please try again later.",
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => process.env.NODE_ENV === "test",
-});
+/** One IPv6 customer usually controls a whole /64 block, so count the block, not the address. */
+const byIp = (req) => {
+  const ip = req.ip || 'unknown';
+  if (!net.isIPv6(ip) || ip.startsWith('::ffff:')) return ip;
+  const [head, tail = ''] = ip.split('::');
+  const start = head ? head.split(':') : [];
+  const end = tail ? tail.split(':') : [];
+  const zeros = ip.includes('::') ? Array(Math.max(0, 8 - start.length - end.length)).fill('0') : [];
+  return [...start, ...zeros, ...end].slice(0, 4).join(':');
+};
+const byUser = (req) => (req.user ? `user:${req.user.id}` : byIp(req));
+const byIpAndEmail = (req) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : '';
+  return `${byIp(req)}|${email}`;
+};
+
+const limiter = ({ minutes, limit, message, key = byIp, ...rest }) =>
+  rateLimit({
+    windowMs: minutes * MINUTE,
+    limit,
+    keyGenerator: key,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip,
+    handler: (req, res) => res.status(429).json({ ok: false, code: 'RATE_LIMITED', message }),
+    ...rest,
+  });
+
+const WAIT = 'Too many attempts. Please wait a few minutes and try again.';
 
 module.exports = {
-  otpRequestLimiter,
-  otpVerifyLimiter,
-  loginLimiter,
+  /** Every request, as a safety net. */
+  apiLimiter: limiter({ minutes: 1, limit: 300, message: 'Too many requests. Please slow down.' }),
+  /** Anything that sends an email. Each account also has its own hourly cap. */
+  otpRequestLimiter: limiter({ minutes: 10, limit: 10, message: WAIT }),
+  otpVerifyLimiter: limiter({ minutes: 15, limit: 20, key: byIpAndEmail, message: WAIT }),
+  /** Failed sign-ins only: per person, and a wider cap per address. */
+  loginLimiter: [
+    limiter({ minutes: 15, limit: 10, key: byIpAndEmail, skipSuccessfulRequests: true, message: WAIT }),
+    limiter({ minutes: 15, limit: 50, skipSuccessfulRequests: true, message: WAIT }),
+  ],
+  passwordLimiter: limiter({ minutes: 15, limit: 10, key: byUser, message: WAIT }),
+  suggestionLimiter: limiter({ minutes: 60, limit: 20, key: byUser, message: 'You have asked for many suggestions. Please try again later.' }),
+  messageLimiter: limiter({ minutes: 1, limit: 30, key: byUser, message: 'You are sending messages too quickly.' }),
+  reportLimiter: limiter({ minutes: 10, limit: 30, key: byUser, message: 'You have sent many reports. Please try again later.' }),
 };

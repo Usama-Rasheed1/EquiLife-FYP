@@ -68,7 +68,7 @@ async function makeUser(overrides = {}) {
     isVerified: true,
     ...overrides,
   });
-  return { user, id: String(user._id), token: generateAccessToken(user._id), email: user.email, password };
+  return { user, id: String(user._id), token: generateAccessToken(user), email: user.email, password };
 }
 
 const bearer = (token) => ({ Authorization: `Bearer ${token}` });

@@ -1,26 +1,27 @@
-const express = require('express');
-const authRouter = express.Router();
-const { login, updateProfile, getProfile, saveFitnessCalculations, changePassword } = require('../controllers/authController');
+const router = require('express').Router();
+const authController = require('../controllers/authController');
 const otpController = require('../controllers/otpController');
 const verifyToken = require('../middleware/authMiddleware');
-const { otpRequestLimiter, otpVerifyLimiter, loginLimiter } = require('../middleware/rateLimiters');
+const validate = require('../middleware/validate');
+const { auth, profile } = require('../validation/schemas');
+const { otpRequestLimiter, otpVerifyLimiter, loginLimiter, passwordLimiter } = require('../middleware/rateLimiters');
 
-// OTP-based registration endpoints
-authRouter.post('/register', otpRequestLimiter, otpController.register);
-authRouter.post('/verify-email-otp', otpVerifyLimiter, otpController.verifyEmailOTP);
-authRouter.post('/resend-email-otp', otpRequestLimiter, otpController.resendEmailOTP);
-// Password reset via OTP
-authRouter.post('/request-password-reset', otpRequestLimiter, otpController.requestPasswordReset);
-authRouter.post('/verify-reset-otp', otpVerifyLimiter, otpController.verifyPasswordResetOTP);
-authRouter.post('/reset-password', otpVerifyLimiter, otpController.resetPasswordWithOTP);
+// Signup
+router.post('/register', otpRequestLimiter, validate({ body: auth.register }), otpController.register);
+router.post('/verify-email-otp', otpVerifyLimiter, validate({ body: auth.emailAndOtp }), otpController.verifyEmailOTP);
+router.post('/resend-email-otp', otpRequestLimiter, validate({ body: auth.emailOnly }), otpController.resendEmailOTP);
 
-// Login (rate limited)
-authRouter.post('/login', loginLimiter, login);
+// Password reset
+router.post('/request-password-reset', otpRequestLimiter, validate({ body: auth.emailOnly }), otpController.requestPasswordReset);
+router.post('/verify-reset-otp', otpVerifyLimiter, validate({ body: auth.emailAndOtp }), otpController.verifyPasswordResetOTP);
+router.post('/reset-password', otpVerifyLimiter, validate({ body: auth.resetPassword }), otpController.resetPasswordWithOTP);
 
-// Protected routes (require JWT token with verified email)
-authRouter.get('/profile', verifyToken, getProfile);
-authRouter.put('/profile', verifyToken, updateProfile);
-authRouter.post('/change-password', verifyToken, changePassword);
-authRouter.post('/fitness-calculations', verifyToken, saveFitnessCalculations);
+router.post('/login', loginLimiter, validate({ body: auth.login }), authController.login);
 
-module.exports = authRouter;
+// Signed in
+router.get('/profile', verifyToken, authController.getProfile);
+router.put('/profile', verifyToken, validate({ body: profile.update }), authController.updateProfile);
+router.post('/fitness-calculations', verifyToken, validate({ body: profile.fitness }), authController.saveFitnessCalculations);
+router.post('/change-password', verifyToken, passwordLimiter, validate({ body: auth.changePassword }), authController.changePassword);
+
+module.exports = router;

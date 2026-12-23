@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
-import userReducer from './userSlice';
+import userReducer, { clearUserData } from './userSlice';
+import { onSessionChange } from '../lib/session';
 
 const LOCAL_KEY = 'equilife_user_v1';
 
@@ -9,7 +10,7 @@ const loadState = () => {
     if (!raw) return undefined;
     const parsed = JSON.parse(raw);
     return { user: parsed };
-  } catch (e) {
+  } catch {
     return undefined;
   }
 };
@@ -27,9 +28,12 @@ store.subscribe(() => {
   try {
     const state = store.getState();
     localStorage.setItem(LOCAL_KEY, JSON.stringify(state.user));
-  } catch (e) {
+  } catch {
     // ignore
   }
 });
+
+// Never show one person's details to the next person who signs in here
+onSessionChange(() => store.dispatch(clearUserData()));
 
 export default store;

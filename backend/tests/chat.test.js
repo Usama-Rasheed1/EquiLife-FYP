@@ -122,4 +122,76 @@ describe('realtime chat', () => {
     const ack = await emit(sa, 'sendMessage', { groupName: GROUP, message: '', senderId: a.id });
     assert.equal(ack.ok, false);
   });
+
+  test('no token or a bad token cannot connect', async () => {
+    await assert.rejects(open(undefined));
+    await assert.rejects(open('nonsense'));
+  });
+
+  test('nobody can post as someone else', async () => {
+    const a = await makeUser();
+    const victim = await makeUser();
+    const sa = await joined(a);
+    const ack = await emit(sa, 'sendMessage', { groupName: GROUP, message: 'not me', senderId: victim.id, sender: 'Fake' });
+    assert.equal(ack.message.senderId, a.id);
+    assert.equal(ack.message.sender, a.user.fullName);
+    const viaRest = await request(server.url).post('/api/messages').set(bearer(a.token))
+      .send({ sender: victim.id, content: 'still me', groupName: GROUP });
+    assert.equal(viaRest.body.message.senderId, a.id);
+  });
+
+  test('sending needs membership, a real group and a sane length', async () => {
+    const a = await makeUser();
+    const s = await open(a.token);
+    assert.equal((await emit(s, 'sendMessage', { groupName: GROUP, message: 'hi' })).code, 'NOT_IN_GROUP');
+    assert.equal((await emit(s, 'joinGroup', { groupName: 'user:someone' })).ok, false);
+    await emit(s, 'joinGroup', { groupName: GROUP });
+    assert.equal((await emit(s, 'sendMessage', { groupName: GROUP, message: 'x'.repeat(2001) })).ok, false);
+  });
+
+  test('broken payloads do not crash the server', async () => {
+    const a = await makeUser();
+    const s = await joined(a);
+    for (const event of ['joinGroup', 'leaveGroup', 'sendMessage', 'startTyping']) {
+      s.emit(event);
+      s.emit(event, null);
+      s.emit(event, 'text');
+    }
+    assert.equal((await emit(s, 'sendMessage', { groupName: GROUP, message: 'alive' })).ok, true);
+  });
+
+  test('flooding is limited', async () => {
+    const a = await makeUser();
+    const s = await joined(a);
+    const acks = await Promise.all(Array.from({ length: 15 }, (_, i) => emit(s, 'sendMessage', { groupName: GROUP, message: `m${i}` })));
+    assert.equal(acks.filter((x) => x.ok).length, 10);
+    assert.equal(acks.at(-1).code, 'RATE_LIMITED');
+  });
+
+  test('changing the password closes open chats', async () => {
+    const a = await makeUser();
+    const s = await joined(a);
+    const closed = next(s, 'disconnect');
+    await request(server.url).post('/api/auth/change-password').set(bearer(a.token))
+      .send({ currentPassword: a.password, newPassword: 'brand-new-1' });
+    await closed;
+  });
+});
+
+describe('history pages', () => {
+  test('needs sign-in, returns the newest first page and walks back', async () => {
+    assert.equal((await request(server.url).get('/api/messages?groupName=Fit%20Focus')).status, 401);
+    const a = await makeUser();
+    const groupName = 'Nutrition Corner';
+    for (let i = 1; i <= 5; i += 1) await Message.create({ sender: a.id, content: `n${i}`, groupName });
+    const get = (query) => request(server.url).get('/api/messages').query({ groupName, limit: 2, ...query }).set(bearer(a.token));
+    const one = (await get({})).body;
+    assert.deepEqual(one.messages.map((m) => m.message), ['n4', 'n5']);
+    assert.equal(one.hasMore, true);
+    assert.ok(one.avatars[a.id]);
+    const two = (await get({ before: one.messages[0].id })).body;
+    assert.deepEqual(two.messages.map((m) => m.message), ['n2', 'n3']);
+    const three = (await get({ before: two.messages[0].id })).body;
+    assert.deepEqual([three.messages.length, three.hasMore], [1, false]);
+  });
 });

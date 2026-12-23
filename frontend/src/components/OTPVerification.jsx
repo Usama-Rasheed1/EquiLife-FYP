@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../services/authService';
+import { startSession } from '../lib/session';
 
 const OTPVerification = ({
   email,
   onSuccess,
   onBackToSignup,
   verifyFunc = authService.verifyEmailOTP,
+  resendFunc = authService.resendEmailOTP,
   expectToken = true,
   title = 'Verify Your Email',
   subtitle = "We've sent a 6-digit code to",
@@ -77,7 +79,7 @@ const OTPVerification = ({
       const response = await verifyFunc(email, otp);
       if (expectToken) {
         if (response.accessToken) {
-          authService.setToken(response.accessToken);
+          startSession(response.accessToken);
           setSuccess('Email verified successfully!');
           setTimeout(() => onSuccess(response, otp), 800);
         } else {
@@ -92,7 +94,7 @@ const OTPVerification = ({
         }
       }
     } catch (err) {
-      const msg = err?.response?.data?.message || 'OTP verification failed';
+      const msg = err.message;
       setError(msg);
       setAttempts((p) => p + 1);
       setOtp('');
@@ -104,15 +106,14 @@ const OTPVerification = ({
     if (resendLimit) { setError('You have reached the resend limit. Please try again later.'); return; }
     setCanResend(false); setResendCountdown(30);
     try {
-      const res = await authService.requestPasswordReset ? authService.requestPasswordReset(email) : authService.resendEmailOTP(email);
+      await resendFunc(email);
       const now = new Date();
       setOtpIssueTime(now); setOtpExpiryTime(new Date(now.getTime() + 5 * 60 * 1000)); setTimeRemaining(300);
       setSuccess('New OTP sent to your email'); setOtp(''); setAttempts(0);
-      if (res?.resendCount >= 3) setResendLimit(true);
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Failed to resend OTP';
+      const msg = err.message;
       setError(msg); setCanResend(true); setResendCountdown(0);
-      if (err?.response?.status === 429) setResendLimit(true);
+      if (err.status === 429) setResendLimit(true);
     }
   };
 

@@ -1,135 +1,124 @@
 const { Server } = require('socket.io');
-const Message = require('./models/Message');
+const { allowedOrigins } = require('./config/env');
+const AppError = require('./utils/AppError');
+const { chat } = require('./validation/schemas');
+const { authenticate } = require('./services/sessionService');
+const { postMessage } = require('./services/chatService');
+const { setIo, userRoom } = require('./services/realtime');
 
-let io;
+const SESSION_CHECK_MS = 60 * 1000;
+
+/** Allows `max` events per `windowMs`, counted per connection. */
+const createLimiter = (max, windowMs) => {
+  let times = [];
+  return () => {
+    const now = Date.now();
+    times = times.filter((t) => now - t < windowMs);
+    if (times.length >= max) return false;
+    times.push(now);
+    return true;
+  };
+};
+
+/**
+ * Wraps an event so that it validates its payload, never crashes the server
+ * and always answers the caller with { ok } if they asked for a reply.
+ */
+const handler = (schema, limiter, fn) => async (payload, ack) => {
+  const reply = typeof ack === 'function' ? ack : () => {};
+  try {
+    if (!limiter()) throw new AppError(429, 'RATE_LIMITED', 'You are going too fast. Please wait a moment.');
+    const parsed = schema.safeParse(payload ?? {});
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', parsed.error.issues[0].message);
+    reply({ ok: true, ...((await fn(parsed.data)) || {}) });
+  } catch (err) {
+    if (!(err instanceof AppError)) console.error('[socket]', err);
+    const known = err instanceof AppError;
+    reply({ ok: false, code: known ? err.code : 'SERVER_ERROR', error: known ? err.message : 'Something went wrong. Please try again.' });
+  }
+};
 
 const initializeSocket = (server) => {
-  io = new Server(server, {
-    cors: {
-      // allow any dev origin to avoid client mismatch across ports/browsers
-      origin: true,
-      methods: ['GET', 'POST'],
-      credentials: true,
-    },
-    transports: ['websocket'], // force WebSocket
+  const isAllowed = (origin) => !origin || allowedOrigins().includes(origin);
+  const io = new Server(server, {
+    cors: { origin: (origin, cb) => cb(null, isAllowed(origin)), methods: ['GET', 'POST'] },
+    // CORS does not apply to WebSockets, so other websites are refused here.
+    allowRequest: (req, cb) => cb(null, isAllowed(req.headers.origin)),
+    transports: ['websocket'],
+    maxHttpBufferSize: 64 * 1024,
+  });
+  setIo(io);
+
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token;
+      const { user, expiresAt } = await authenticate(token);
+      socket.data = { userId: String(user._id), name: user.fullName || 'Anonymous', token, expiresAt };
+      next();
+    } catch (err) {
+      const known = err instanceof AppError;
+      const error = new Error(known ? err.message : 'Could not connect. Please try again.');
+      error.data = { code: known ? err.code : 'SERVER_ERROR' };
+      next(error);
+    }
   });
 
   io.on('connection', (socket) => {
-    console.log(`New socket connected: ${socket.id}`);
+    const { userId, name, token, expiresAt } = socket.data;
+    socket.join(userRoom(userId));
 
-    // Join group by groupName
-    socket.on('joinGroup', ({ groupName, userId, sender, avatar }, ack) => {
-      if (!groupName || !userId) {
-        socket.emit('socket_error', { error: 'Missing required fields' });
-        if (typeof ack === 'function') ack({ ok: false, error: 'Missing required fields' });
-        return;
+    // A connection can outlive its token, so end it on expiry and re-check now and then.
+    const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, expiresAt - Date.now()));
+    const recheck = setInterval(() => {
+      authenticate(token).catch((err) => {
+        if (err instanceof AppError) socket.disconnect(true);
+      });
+    }, SESSION_CHECK_MS);
+
+    const general = createLimiter(40, 10 * 1000);
+    const sending = createLimiter(10, 10 * 1000);
+    const requireMember = (groupName) => {
+      if (!socket.rooms.has(groupName)) throw new AppError(403, 'NOT_IN_GROUP', 'Join the group first.');
+    };
+
+    // The user id and name always come from the token, never from the message.
+    socket.on('joinGroup', handler(chat.group, general, async ({ groupName }) => {
+      if (!socket.rooms.has(groupName)) {
+        await socket.join(groupName);
+        socket.to(groupName).emit('user_joined', { userId, sender: name });
       }
-
-      socket.data.userId = userId;
-      socket.join(groupName);
-
-      console.log(`User ${userId} joined group ${groupName}`);
-
-      // notify others in the room
-      socket.to(groupName).emit('user_joined', { userId, sender, avatar });
-      // acknowledge to joining socket that it has joined the group
       socket.emit('joined_group', { groupName, userId });
-      if (typeof ack === 'function') ack({ ok: true, groupName, userId });
-    });
+      return { groupName, userId };
+    }));
 
-    // Leave group
-    socket.on('leaveGroup', ({ groupName, userId }) => {
-      if (!groupName || !userId) return;
-      socket.leave(groupName);
-      console.log(`User ${userId} left group ${groupName}`);
+    socket.on('leaveGroup', handler(chat.group, general, async ({ groupName }) => {
+      if (!socket.rooms.has(groupName)) return;
+      await socket.leave(groupName);
       socket.to(groupName).emit('user_left', { userId });
+    }));
+
+    socket.on('sendMessage', handler(chat.send, sending, async ({ groupName, message, clientTempId }) => {
+      requireMember(groupName);
+      const saved = await postMessage({ userId, groupName, content: message });
+      const data = { ...saved, clientTempId: clientTempId ?? null };
+      io.to(groupName).emit('receive_message', data);
+      return { message: data };
+    }));
+
+    const typing = (event) => handler(chat.group, general, ({ groupName }) => {
+      requireMember(groupName);
+      socket.to(groupName).emit(event, { groupName, userId, sender: name });
     });
+    socket.on('startTyping', typing('user_typing'));
+    socket.on('stopTyping', typing('user_stopped_typing'));
 
-    // Send message - persist to DB then emit; support Socket.IO ack for sender
-    socket.on('sendMessage', async ({ groupName, message, senderId, sender, avatar, clientTempId }, ack) => {
-      try {
-        if (!groupName || !message || !senderId) {
-          if (typeof ack === 'function') ack({ ok: false, error: 'Missing fields' });
-          return;
-        }
-
-        // Create and save message to DB (map to schema fields)
-        const msgDoc = new Message({
-          sender: senderId,
-          content: message,
-          groupName: groupName,
-        });
-
-        const saved = await msgDoc.save();
-
-        // Populate sender details for emission
-        await saved.populate('sender', 'fullName profilePhoto phone gender');
-
-        const senderObj = saved.sender || { _id: senderId, fullName: sender, profilePhoto: avatar };
-        
-        // Determine avatar based on gender if no profile photo
-        let finalAvatar = senderObj.profilePhoto || avatar;
-        if (!finalAvatar) {
-          finalAvatar = (senderObj.gender && senderObj.gender.toLowerCase() === 'female') ? '/user2.png' : '/user.jpg';
-        }
-
-        const idStr = saved._id.toString();
-        const messageData = {
-          id: idStr,
-          _id: idStr,
-          groupName,
-          message: saved.content,
-          senderId: (senderObj._id || senderId).toString ? (senderObj._id || senderId).toString() : (senderObj._id || senderId),
-          sender: senderObj.fullName || sender,
-          avatar: finalAvatar,
-          phone: senderObj.phone || '',
-          timestamp: (saved.createdAt && saved.createdAt.toISOString) ? saved.createdAt.toISOString() : saved.createdAt,
-          clientTempId: clientTempId || null,
-        };
-
-        // Emit to room (includes sender)
-        console.log(`Emitting message to group ${groupName}:`, messageData.id || messageData._id);
-        io.to(groupName).emit('receive_message', messageData);
-
-        // Acknowledge to the emitter with the saved message
-        if (typeof ack === 'function') ack({ ok: true, message: messageData });
-      } catch (err) {
-        console.error('Error saving/sending message:', err);
-        if (typeof ack === 'function') ack({ ok: false, error: err.message });
-      }
-    });
-
-    // Typing indicators
-    socket.on('startTyping', ({ groupName, userId, sender }) => {
-      if (!groupName || !userId) return;
-      socket.to(groupName).emit('user_typing', { groupName, sender });
-    });
-
-    socket.on('stopTyping', ({ groupName, userId, sender }) => {
-      if (!groupName || !userId) return;
-      socket.to(groupName).emit('user_stopped_typing', { groupName, sender });
-    });
-
-    // Disconnect
-    socket.on('disconnect', (reason) => {
-      console.log(`User disconnected: ${socket.data.userId || socket.id}, reason: ${reason}`);
+    socket.on('disconnect', () => {
+      clearTimeout(expiry);
+      clearInterval(recheck);
     });
   });
 
   return io;
 };
 
-// Return members of a room: [{ socketId, userId }]
-const getRoomMembers = (roomName) => {
-  if (!io || !roomName) return [];
-  const adapterRoom = io.sockets.adapter.rooms.get(roomName);
-  if (!adapterRoom) return [];
-  const members = [];
-  for (const socketId of adapterRoom) {
-    const sock = io.sockets.sockets.get(socketId);
-    members.push({ socketId, userId: sock?.data?.userId || null });
-  }
-  return members;
-};
-
-module.exports = { initializeSocket, getRoomMembers };
+module.exports = { initializeSocket };
