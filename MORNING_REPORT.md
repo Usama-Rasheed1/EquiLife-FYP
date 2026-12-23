@@ -1,6 +1,6 @@
 # Morning report
 
-All six phases are done, except the security updates of npm packages: the npm registry could not be reached. Everything is on the branch `claude-overnight`. Nothing was pushed, merged or deployed, and your real database was not touched.
+All six phases are done, and every Critical and High issue in [AUDIT.md](AUDIT.md) is fixed. Everything is on the branch `claude-overnight`. Nothing was pushed, merged or deployed, and your real database was not touched.
 
 **Before you start the new server on your real data, do steps 1 to 5 under "What you must do".**
 
@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Your own server was still running on port 5001 last night. Stop it first, because the demo uses the same port. The frontend must point to `http://localhost:5001`: check `VITE_BACKEND_BASE_URL` in `frontend/.env`, which I did not open.
+Your own server was still running on port 5001 last night. Stop it first, because the demo uses the same port. It also still runs the old code and packages until you restart it. The frontend must point to `http://localhost:5001`: check `VITE_BACKEND_BASE_URL` in `frontend/.env`, which I did not open.
 
 Sign in with the password `demo-pass-1` as `demo@example.test` (five weeks of data), `new@example.test` (empty), `admin@example.test` or `super@example.test`. Email codes appear in the backend terminal.
 
@@ -29,6 +29,7 @@ Sign in with the password `demo-pass-1` as `demo@example.test` (five weeks of da
 - Every private route and chat event now checks who you are and what you may do. People can only reach their own data.
 - Codes are stored hashed, work once, expire after 5 minutes and lock after 5 wrong tries.
 - Changing a password signs out every other device.
+- All packages with known vulnerabilities were updated: from 45 to 0. Mongoose, nodemailer and node-cron moved to a new major version.
 - Input is checked everywhere, and sign-in, codes, messages and reports have limits.
 - Admins no longer receive health data. Fixed admin passwords are gone from the code.
 
@@ -52,10 +53,11 @@ The API is described in [API.md](API.md). The choices I made for you are in [DEC
 | Check | Before | Now |
 |---|---|---|
 | Backend tests | None | 72 of 72 pass |
-| Frontend tests | None | 7 of 7 pass |
+| Frontend tests | None | 8 of 8 pass |
+| Known vulnerabilities | 18 backend, 27 frontend | 0 and 0 |
 | Backend lint | None | No problems |
 | Frontend lint | 74 problems | No problems. Unused old files are left out |
-| Frontend build | Passes, 1,203 kB of JavaScript | Passes, 297 kB main file, the rest loads when needed |
+| Frontend build | Passes, 1,203 kB of JavaScript | Passes, 302 kB main file, the rest loads when needed |
 
 I also used the app in Chrome at phone and desktop width: signup, code, password reset, a full check-in, food, exercise, live chat, reporting and the admin pages. Overflow, text contrast, missing names and console errors were checked on every screen.
 
@@ -68,7 +70,7 @@ Not tested: real email, the real AI service, the real prediction service, Firefo
 3. **Back up the database** with `mongodump`.
 4. **Migrate**, in `backend`: `npm run migrate` shows what would run, and `npm run migrate -- up --yes` applies it.
 5. **Replace old admin passwords.** `admin123` and `superadmin123` were in the code, so treat them as known. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then run `npm run seed:admin`.
-6. **Update the packages.** Run `npm audit fix` in `backend` and in `frontend`, then the tests. At the start there were 18 known vulnerabilities in the backend and 27 in the frontend, 3 critical in each.
+6. **Run `npm install`** in `backend` and `frontend` on every other computer that runs the app, because the packages changed.
 7. **Ask a clinician** to confirm the GHQ-12 levels (0-2 low, 3-6 moderate, 7-12 high), and to check the wording of the support message. Add a verified local crisis number to it, in `frontend/src/components/AssessmentModal.jsx`.
 8. **Check the contact details** on the public pages. The phone number and address look like placeholders.
 

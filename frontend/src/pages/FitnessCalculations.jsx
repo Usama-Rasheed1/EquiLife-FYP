@@ -43,7 +43,7 @@ function Results({ profile }) {
             <thead className="sr-only"><tr><th scope="col">Activity</th><th scope="col">Calories</th></tr></thead>
             <tbody>
               {ACTIVITY.map(([key, label]) => (
-                <tr key={key} className="border-y border-line"><th scope="row" className="py-3 pr-4 font-normal">{label}</th><td className="py-3 text-right font-bold tabular-nums">{profile.dailyCalories?.[key]?.toLocaleString('en')} kcal</td></tr>
+                <tr key={key} className="border-y border-line"><th scope="row" className="py-3 pr-4 font-normal">{label}</th><td className="whitespace-nowrap py-3 text-right font-bold tabular-nums">{profile.dailyCalories?.[key]?.toLocaleString('en')} kcal</td></tr>
               ))}
             </tbody>
           </table>

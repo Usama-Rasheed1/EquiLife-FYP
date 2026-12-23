@@ -34,3 +34,5 @@ Choices made without asking, with the reason for each. The safer option was take
 | 28 | Goals, Challenges and a Snacks meal were added to the interface. | The backend had them, but people could hardly find them. |
 | 29 | Old interface components that nothing uses were kept and excluded from lint. | You may want to look through them before deleting. The list is in `frontend/eslint.config.js`. |
 | 30 | When an email is confirmed, the password typed at signup by the person holding the code is the one that counts. | Otherwise someone else could sign up with the same email in between, and the owner's code would confirm the stranger's password. |
+| 31 | `OVERNIGHT.md` was not found, so the mission text pasted at the start was followed. | It is the only written plan there is. If the file says something else, that part was not done. |
+| 32 | Mongoose 9, nodemailer 11 and node-cron 4 replace older major versions. Tailwind moved to 4.3. | Their old versions had critical or high vulnerabilities without a smaller fix. All tests pass on the new ones. |

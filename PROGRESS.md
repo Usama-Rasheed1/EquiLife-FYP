@@ -33,8 +33,14 @@
 - [x] Full diff review and fixes
 - [x] [MORNING_REPORT.md](MORNING_REPORT.md)
 
+## Phase 7: Goal follow-up
+- [x] Every Critical and High issue checked again, with evidence in [AUDIT.md](AUDIT.md)
+- [x] Security updates: 0 known vulnerabilities in both packages
+- [x] Everything tested again on the updated packages
+
 ## Blocked log
 | What | Attempts | Outcome |
 |---|---|---|
 | Download of the MongoDB test binary | 2 failed (network kept dropping) | Not needed: tests start their own process from the `mongod.exe` already installed here |
-| Security updates of npm packages (`npm audit fix`) | 3 failed (registry unreachable) | Not done. Do it by hand, see MORNING_REPORT.md |
+| Security updates of npm packages | 3 failed at first (network kept dropping) | Done later, when the network came back |
+| `OVERNIGHT.md` | Searched the folder and the git history | The file does not exist. The mission text you pasted was followed instead |

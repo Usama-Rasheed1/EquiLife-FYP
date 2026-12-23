@@ -34,6 +34,39 @@ Status of each fix is tracked in [PROGRESS.md](PROGRESS.md).
 | `npm audit`, backend | 18 vulnerabilities: 3 critical, 8 high, 7 moderate |
 | `npm audit`, frontend | 27 vulnerabilities: 3 critical, 17 high, 5 moderate, 2 low |
 
+## Status of Critical and High issues
+
+Checked against the code and the tests after all changes.
+
+| ID | Status | Evidence |
+|---|---|---|
+| C1 | Fixed | Role checks on every admin route. Test: normal users and visitors are refused on every admin route |
+| C2 | Fixed | The socket needs a valid token, and the sender comes from it. Tests: no token cannot connect, nobody can post as someone else |
+| C3 | Fixed | All message routes need sign-in, and the sender comes from the token. Test: history needs sign-in |
+| C4 | Fixed | The prompt is built fresh each time and never logged. Test: one person's data never reaches another person's AI prompt |
+| C5 | Fixed | Bands match the 0 to 12 scale. Test: GHQ-12 reports high distress at 12. A clinician should confirm the bands |
+| C6 | Fixed | Any such answer shows a support message. Test: any sign of self-harm is flagged, and seen in Chrome |
+| H1 | Fixed | `crypto.randomInt` and a keyed hash. Test: the stored hash is not a plain hash |
+| H2 | Fixed | One record for each purpose. Test: a reset code cannot verify an email |
+| H3 | Fixed | Counted in one database step. Test: parallel guesses cannot exceed five |
+| H4 | Fixed | In production no code is printed. Checked in `emailService.js` |
+| H5 | Fixed | The profile update refuses passwords. Test: changing the password needs the current one |
+| H6 | Fixed | A token version ends old sessions. Test: the same one, and open chats close |
+| H7 | Fixed | At least 8 characters. Test: short passwords are refused everywhere |
+| H8 | Fixed | Every body, query and id is checked. Test: database operators are refused |
+| H9 | Fixed | All questions must be answered. Test: empty, partial and invalid answers are refused |
+| H10 | Fixed | Points come from the server's own list. Test: points cannot be claimed early or twice |
+| H11 | Fixed | Advice is looked up by the exact level. Test: moderately severe has its own advice |
+| H12 | Fixed | Signup asks for a signup code. Checked in `OTPVerification.jsx` |
+| H13 | Fixed | The same answer for every email. Test: resend and reset do not reveal accounts. Signup still says when an email is taken, see decision 8 |
+| H14 | Fixed | Listed websites only, 1 MB limit, security headers, one error handler. Test: only listed websites may call the API |
+| H15 | Fixed | JSON answers, and limits on all of these. Test: repeated failed sign-ins are slowed down |
+| H16 | Fixed | Both routes are gone |
+| H17 | Fixed | `Protected.jsx` guards them. Seen in Chrome, signed out and as a normal user |
+| H18 | Fixed | Passwords come from the environment. Change the old ones on your real database |
+| H19 | Fixed | Test: people who took an assessment last week are not reminded |
+| H20 | Fixed | `npm audit` finds 0 vulnerabilities in both packages. All tests, 38 screen checks and 6 user flows pass on the new versions |
+
 ## Critical
 
 | ID | Issue | Where |
