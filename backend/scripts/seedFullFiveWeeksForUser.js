@@ -72,7 +72,7 @@ async function upsertDailyAndDiet(user, targetDate, caloriesBurned = 200) {
     totalCarbs: macros.totals.carbs,
     totalFat: macros.totals.fats,
     totalCaloriesBurned: caloriesBurned
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
   // Upsert Diet
   await Diet.findOneAndUpdate({ user: user._id, date: targetDate }, {
@@ -82,7 +82,7 @@ async function upsertDailyAndDiet(user, targetDate, caloriesBurned = 200) {
     lunch: macros.lunch,
     dinner: macros.dinner,
     totals: macros.totals
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 }
 
 // Create ExerciseLog for the day
@@ -97,7 +97,7 @@ async function upsertExercise(user, targetDate, dayName, weekStartStr, caloriesB
     weekStart: weekStartStr,
     duration: 30,
     caloriesBurned
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 }
 
 async function seed() {
@@ -157,7 +157,7 @@ async function seed() {
         phqScore,
         ghqScore,
         lastUpdatedAt: new Date()
-      }, { upsert: true, new: true, setDefaultsOnInsert: true });
+      }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
       // Create AssessmentResult and Attempt for each assessment
       async function createAssessment(name, score, assessmentDoc) {
@@ -204,7 +204,7 @@ async function seed() {
       currentValue: (user.weightKg || 80) - 1,
       progress: 50,
       status: 'in_progress'
-    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
     // Create gamification profile
     await Gamification.findOneAndUpdate({ userId: user._id }, {
@@ -213,7 +213,7 @@ async function seed() {
       activeChallenges: [],
       completedChallenges: [],
       streak: { current: 7, longest: 14, lastActivity: new Date() }
-    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
     console.log('Seeding complete for 5 weeks');
     process.exit(0);

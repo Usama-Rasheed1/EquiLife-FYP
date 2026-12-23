@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { addDays, startOfWeek, toDay, weekdayOf } from '../src/lib/dates.js';
 import { bodyScore, mindScore, wellnessIndex } from '../src/lib/wellness.js';
 import { ageOn, bmiCategory, bodyFat } from '../src/lib/body.js';
+import { generalAdvice, meaningOf } from '../src/lib/assessments.js';
 import { afterSignIn, homeFor } from '../src/lib/roles.js';
 
 test('weeks start on Monday, also across a month or a year', () => {
@@ -47,4 +48,12 @@ test('after signing in, only pages of this site and of this role open', () => {
   for (const bad of ['//evil.test', '/\\evil.test', 'https://evil.test', 'javascript:alert(1)', '/admin/users', undefined]) assert.equal(afterSignIn('user', bad), '/dashboard');
   assert.equal(afterSignIn('admin', '/dashboard'), '/admin/users');
   assert.equal(homeFor('super admin'), '/admin/users');
+});
+
+test('every level has its own explanation, and strong ones never get the light advice', () => {
+  const levels = { 'GAD-7': ['Minimal', 'Mild', 'Moderate', 'Severe'], 'PHQ-9': ['Minimal', 'Mild', 'Moderate', 'Moderately Severe', 'Severe'], 'GHQ-12': ['Low', 'Moderate', 'High'] };
+  for (const [name, list] of Object.entries(levels)) assert.equal(new Set(list.map((l) => meaningOf(name, l)).filter(Boolean)).size, list.length);
+  assert.equal(generalAdvice('Moderately Severe'), generalAdvice('Severe'));
+  assert.notEqual(generalAdvice('Moderately Severe'), generalAdvice('Moderate'));
+  assert.notEqual(generalAdvice('High'), generalAdvice('Low'));
 });

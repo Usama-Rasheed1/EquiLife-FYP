@@ -136,7 +136,7 @@ async function run() {
         },
       };
 
-      const opts = { upsert: true, new: true, setDefaultsOnInsert: true };
+      const opts = { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true };
       // Upsert by (userId, weekNumber) only. This ensures each week is stored once,
       // and weekStartDate is always kept up-to-date without creating duplicates.
       const res = await WeeklyAssessmentSummary.findOneAndUpdate(

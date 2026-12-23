@@ -48,7 +48,7 @@ async function unreadCount(userId) {
 }
 
 async function markRead(userId, notificationId) {
-  const n = await Notification.findOneAndUpdate({ _id: notificationId, userId }, { isRead: true }, { new: true });
+  const n = await Notification.findOneAndUpdate({ _id: notificationId, userId }, { isRead: true }, { returnDocument: 'after' });
   return n;
 }
 

@@ -18,12 +18,12 @@ async function recalculate(dailyLogId) {
   return DailyLog.findByIdAndUpdate(
     dailyLogId,
     { $set: { totalCalories: sum('calories'), totalProtein: sum('protein'), totalCarbs: sum('carbs'), totalFat: sum('fat') } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
 }
 
 const findOrCreateDay = async (userId, date) => {
-  const save = () => DailyLog.findOneAndUpdate({ userId, date }, { $setOnInsert: { userId, date } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  const save = () => DailyLog.findOneAndUpdate({ userId, date }, { $setOnInsert: { userId, date } }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
   try {
     return await save();
   } catch (err) {

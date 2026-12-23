@@ -86,7 +86,7 @@ async function seed() {
           totals
         };
 
-        await Diet.findOneAndUpdate({ user: user._id, date }, doc, { upsert: true, new: true, setDefaultsOnInsert: true });
+        await Diet.findOneAndUpdate({ user: user._id, date }, doc, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
       }
     }
 

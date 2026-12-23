@@ -7,7 +7,7 @@ const { DAY_MS, toDayKey } = require('../utils/dateUtils');
 const byId = new Map(challenges.map((c) => [c.id, c]));
 
 const getOrCreateProfile = (userId) =>
-  Gamification.findOneAndUpdate({ userId }, { $setOnInsert: { userId } }, { new: true, upsert: true, setDefaultsOnInsert: true });
+  Gamification.findOneAndUpdate({ userId }, { $setOnInsert: { userId } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true });
 
 const findActive = (profile, challengeId) => {
   const challenge = profile.activeChallenges.find((c) => c.challengeId === challengeId);

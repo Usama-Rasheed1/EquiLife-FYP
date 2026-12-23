@@ -23,7 +23,7 @@ exports.saveTodayDiet = async (req, res) => {
   const diet = await Diet.findOneAndUpdate(
     { user: req.user.id, date: startOfToday() },
     { $set: { ...meals, totals } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   ).lean();
   res.json({ ok: true, diet });
 };

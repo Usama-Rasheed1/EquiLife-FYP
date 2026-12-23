@@ -36,7 +36,7 @@ exports.reportAbuse = async (req, res) => {
   const updated = await Message.findOneAndUpdate(
     { _id: messageId, reportedBy: { $ne: req.user.id } },
     { $addToSet: { reportedBy: req.user.id }, $inc: { abuseCount: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) {
     if (!(await Message.exists({ _id: messageId }))) throw new AppError(404, 'NOT_FOUND', 'Message not found');

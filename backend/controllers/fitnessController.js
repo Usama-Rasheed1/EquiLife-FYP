@@ -110,7 +110,7 @@ exports.addExerciseLog = async (req, res) => {
         $setOnInsert: { exerciseModel },
       },
       // The unused amount must not get its null default, or a later $inc would fail.
-      { new: true, upsert: true, includeResultMetadata: true }
+      { returnDocument: 'after', upsert: true, includeResultMetadata: true }
     );
   let result;
   try {

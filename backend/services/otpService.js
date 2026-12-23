@@ -62,7 +62,7 @@ const hasLiveCode = (user, purpose) =>
  */
 async function checkCode(user, purpose, code, { consume }) {
   const live = { userId: user._id, purpose, otpHash: { $ne: '' }, expiresAt: { $gt: new Date() } };
-  const record = await OTP.findOneAndUpdate({ ...live, attempts: { $lt: MAX_ATTEMPTS } }, { $inc: { attempts: 1 } }, { new: true });
+  const record = await OTP.findOneAndUpdate({ ...live, attempts: { $lt: MAX_ATTEMPTS } }, { $inc: { attempts: 1 } }, { returnDocument: 'after' });
   if (!record) {
     if (await OTP.exists(live)) {
       throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many wrong codes. Please request a new one.');

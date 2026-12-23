@@ -43,9 +43,8 @@ const goalSchema = new mongoose.Schema({
   previousCompletionAt: { type: Date }
 }, { timestamps: true });
 
-goalSchema.pre('save', function (next) {
+goalSchema.pre('save', function () {
   this.isActive = this.status !== 'completed';
-  next();
 });
 
 goalSchema.index({ userId: 1, activatedAt: -1 });
