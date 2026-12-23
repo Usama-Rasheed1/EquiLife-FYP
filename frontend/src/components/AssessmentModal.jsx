@@ -41,10 +41,10 @@ const getSeverityInfo = (assessmentName, totalScore) => {
       message = "You may be experiencing severe depression. Please seek professional help as soon as possible.";
     }
   } else if (assessmentName === "GHQ-12") {
-    if (totalScore <= 12) {
+    if (totalScore <= 2) {
       severity = "Low";
       message = "Your psychological distress levels appear to be low.";
-    } else if (totalScore <= 20) {
+    } else if (totalScore <= 6) {
       severity = "Moderate";
       message = "You may be experiencing moderate psychological distress. Consider self-care strategies.";
     } else {
@@ -184,7 +184,7 @@ const AssessmentModal = ({ isOpen, onClose, testId }) => {
     if (assessmentName === "PHQ-9") {
       if (sev.includes("minimal")) return "Symptoms appear minimal. Maintain social connections, sleep hygiene, and healthy habits.";
       if (sev.includes("mild")) return "Mild depressive symptoms. Consider self-help strategies, routine, and checking in with friends or family.";
-      if (sev.includes("moderate")) return "Moderate depression indication. Consider consulting a healthcare professional for assessment and treatment options.";
+      if (sev === "moderate") return "Moderate depression indication. Consider consulting a healthcare professional for assessment and treatment options.";
       if (sev.includes("moderately severe")) return "Moderately severe depression. It's important to contact a mental health professional to discuss treatment and safety planning.";
       return "Severe depression detected. Please seek professional help urgently and contact emergency services if you are at risk.";
     }
@@ -208,38 +208,7 @@ const AssessmentModal = ({ isOpen, onClose, testId }) => {
     setAiSuggestion(null);
 
     try {
-      // Try to include user's age if available (optional)
-      let age = null;
-      try {
-        const token = localStorage.getItem("authToken");
-        if (token) {
-          const profileRes = await axios.get(
-            `${import.meta.env.VITE_BACKEND_BASE_URL}/api/auth/profile`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-          const user = profileRes.data?.user;
-          if (user) {
-            if (user.age) age = user.age;
-            else if (user.dob) {
-              const dob = new Date(user.dob);
-              age = Math.floor((Date.now() - dob.getTime()) / (1000 * 60 * 60 * 24 * 365.25));
-            }
-          }
-        }
-      } catch (e) {
-        // If profile fetch fails, continue without age
-        console.warn("Could not fetch profile for age; continuing without age.", e);
-      }
-
-      // Only send minimal context: the selected assessment and its score (and age if available)
-      const context = {
-        assessmentType: testData.name,
-        score: res.score,
-        severity: res.severity,
-      };
-      if (age) context.age = age;
-
-      const response = await assessmentService.generateSuggestion(context);
+      const response = await assessmentService.generateSuggestion(testData.name);
 
       if (response.ok && response.suggestion) {
         setAiSuggestion(response.suggestion);

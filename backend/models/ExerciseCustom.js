@@ -12,5 +12,7 @@ const ExerciseCustomSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+ExerciseCustomSchema.index({ userId: 1 });
+
 module.exports = mongoose.model('ExerciseCustom', ExerciseCustomSchema);
 

@@ -23,147 +23,17 @@ function getDayOfWeek(date) {
   return day === 0 ? 7 : day; // Convert Sunday (0) to 7
 }
 
-/**
- * Check if user has already taken an assessment of this type today.
- * "Today" is based on UTC date.
- * @param {string} userId - The user ID
- * @param {string} assessmentType - GAD-7, PHQ-9, or GHQ-12
- * @param {Model} AssessmentAttempt - The model class
- * @returns {Promise<boolean>} - True if already taken today
- */
-async function hasAssessmentToday(userId, assessmentType, AssessmentAttempt) {
-  const now = new Date();
-  const startOfDay = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)
-  );
-  const endOfDay = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      23,
-      59,
-      59,
-      999
-    )
-  );
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-  const attempt = await AssessmentAttempt.findOne({
-    userId,
-    assessmentType,
-    takenAt: { $gte: startOfDay, $lte: endOfDay },
-  });
+/** UTC day as YYYY-MM-DD. */
+const toDayKey = (date) => date.toISOString().slice(0, 10);
 
-  return !!attempt;
-}
+/** Monday of the week that a YYYY-MM-DD day belongs to. Works the same in every time zone. */
+const weekStartOf = (dayKey) => toDayKey(getWeekStartDate(new Date(`${dayKey}T00:00:00Z`)));
 
-/**
- * Get the last N weeks of dates (Monday start dates).
- * Useful for querying weekly summaries.
- * @param {number} weeks - Number of weeks to include
- * @returns {Date[]} - Array of Monday dates, most recent first
- */
-function getLastNWeekStarts(weeks = 5) {
-  const result = [];
-  const now = new Date();
-  const weekStart = getWeekStartDate(now);
+/** Calendar day of a weekday name in the week that starts on `weekStart`. */
+const dayInWeek = (weekStart, dayName) =>
+  toDayKey(new Date(Date.parse(`${weekStart}T00:00:00Z`) + DAY_NAMES.indexOf(dayName) * DAY_MS));
 
-  for (let i = 0; i < weeks; i++) {
-    const date = new Date(weekStart);
-    date.setUTCDate(date.getUTCDate() - i * 7);
-    result.push(date);
-  }
-
-  return result;
-}
-
-/**
- * Calculate the global week number for a user based on their first assessment.
- * Week 1 starts when the user takes their first assessment.
- * 
- * Algorithm:
- * 1. Fetch user's most recent assessment (any type)
- * 2. Calculate week difference between that date and current date
- * 3. Add difference to the week number of that assessment
- * 
- * @param {string} userId - User ID
- * @param {Model} WeeklyAssessmentSummary - The model to query
- * @returns {Promise<number>} - Current week number for this user
- */
-async function calculateCurrentWeekNumber(userId, WeeklyAssessmentSummary) {
-  // Get the most recent assessment (highest week number)
-  const lastRecord = await WeeklyAssessmentSummary.findOne({ userId })
-    .sort({ weekNumber: -1 })
-    .lean();
-
-  if (!lastRecord) {
-    // First time user is taking an assessment
-    return 1;
-  }
-
-  // Calculate number of weeks since the week of the last record
-  const lastWeekStart = new Date(lastRecord.weekStartDate);
-  const currentWeekStart = getWeekStartDate(new Date());
-
-  // Calculate difference in weeks
-  const diffTime = currentWeekStart - lastWeekStart;
-  const diffWeeks = Math.floor(diffTime / (1000 * 60 * 60 * 24 * 7));
-
-  if (diffWeeks === 0) {
-    // Same week as the last assessment
-    return lastRecord.weekNumber;
-  } else {
-    // New week(s) - increment by the difference
-    return lastRecord.weekNumber + diffWeeks;
-  }
-}
-
-/**
- * Get a user's week number on a specific date.
- * Used to determine which week a particular assessment belongs to.
- * 
- * @param {string} userId - User ID
- * @param {Date} assessmentDate - The date of the assessment
- * @param {Model} WeeklyAssessmentSummary - The model to query
- * @returns {Promise<number>} - Week number for that date
- */
-async function getWeekNumberForDate(userId, assessmentDate, WeeklyAssessmentSummary) {
-  const weekStart = getWeekStartDate(assessmentDate);
-
-  // Check if a record exists for this user in this week
-  const existingRecord = await WeeklyAssessmentSummary.findOne({
-    userId,
-    weekStartDate: weekStart,
-  }).lean();
-
-  if (existingRecord) {
-    return existingRecord.weekNumber;
-  }
-
-  // If not, calculate what the week number should be
-  // Get the most recent record and calculate from there
-  const lastRecord = await WeeklyAssessmentSummary.findOne({ userId })
-    .sort({ weekNumber: -1 })
-    .lean();
-
-  if (!lastRecord) {
-    // First assessment ever
-    return 1;
-  }
-
-  // Calculate weeks between last record and this assessment date
-  const lastWeekStart = new Date(lastRecord.weekStartDate);
-  const diffTime = weekStart - lastWeekStart;
-  const diffWeeks = Math.floor(diffTime / (1000 * 60 * 60 * 24 * 7));
-
-  return lastRecord.weekNumber + diffWeeks;
-}
-
-module.exports = {
-  getWeekStartDate,
-  getDayOfWeek,
-  hasAssessmentToday,
-  getLastNWeekStarts,
-  calculateCurrentWeekNumber,
-  getWeekNumberForDate,
-};
+module.exports = { DAY_MS, getWeekStartDate, getDayOfWeek, toDayKey, weekStartOf, dayInWeek };

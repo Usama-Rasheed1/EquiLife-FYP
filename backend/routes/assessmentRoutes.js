@@ -1,27 +1,23 @@
-const express = require("express");
-const assessmentRouter = express.Router();
-const {
-  getAssessments,
-  getAssessmentQuestions,
-  submitAssessment,
-  getUserAssessmentHistory,
-  getLatestScores,
-  getWeeklyTrends,
-  getGraphTrends,
-  generateSuggestion,
-} = require("../controllers/assessmentController");
-const verifyToken = require("../middleware/authMiddleware");
+const router = require('express').Router();
+const controller = require('../controllers/assessmentController');
+const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { assessments, page } = require('../validation/schemas');
+const { suggestionLimiter } = require('../middleware/rateLimiters');
 
-// Public endpoints (no auth required)
-assessmentRouter.get("/", getAssessments);
-assessmentRouter.get("/:assessmentId/questions", getAssessmentQuestions);
+const ref = validate({ params: assessments.ref });
 
-// Protected endpoints (requires auth)
-assessmentRouter.post("/:assessmentId/submit", verifyToken, submitAssessment);
-assessmentRouter.get("/user/history", verifyToken, getUserAssessmentHistory);
-assessmentRouter.get("/user/latest-scores", verifyToken, getLatestScores);
-assessmentRouter.get("/user/weekly-trends", verifyToken, getWeeklyTrends);
-assessmentRouter.get("/user/graph-trends", verifyToken, getGraphTrends);
-assessmentRouter.post("/user/generate-suggestion", verifyToken, generateSuggestion);
+// The questions themselves are public.
+router.get('/', controller.getAssessments);
+router.get('/:assessmentId/questions', ref, controller.getAssessmentQuestions);
 
-module.exports = assessmentRouter;
+router.use(verifyToken);
+router.post('/:assessmentId/submit', ref, validate({ body: assessments.submit }), controller.submitAssessment);
+router.get('/user/history', validate({ query: page(200, 100) }), controller.getUserAssessmentHistory);
+router.get('/user/latest-scores', controller.getLatestScores);
+router.get('/user/weekly-trends', validate({ query: assessments.weeks }), controller.getWeeklyTrends);
+router.get('/user/graph-trends', controller.getGraphTrends);
+router.get('/user/trend-prediction', controller.getTrendPrediction);
+router.post('/user/generate-suggestion', suggestionLimiter, validate({ body: assessments.suggestion }), controller.generateSuggestion);
+
+module.exports = router;

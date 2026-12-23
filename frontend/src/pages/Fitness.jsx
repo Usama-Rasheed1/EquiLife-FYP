@@ -105,7 +105,7 @@ const Fitness = () => {
         try {
           const token = localStorage.getItem('authToken');
           if (token) {
-            const weekData = await fitnessService.getExerciseLogsByWeek(null, today);
+            const weekData = await fitnessService.getExerciseLogsByWeek(today);
             if (weekData && weekData.activities) {
               // Transform backend data to frontend format
               const transformed = {};

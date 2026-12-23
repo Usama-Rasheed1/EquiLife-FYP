@@ -136,36 +136,12 @@ const Assessment = () => {
 
   const handlePredictTrend = async () => {
     setPredicting(true);
-    setPrediction(null); // Reset prediction before fetching
+    setPrediction(null);
     try {
-      if (!fiveWeeksData) {
-        setPrediction('No data available for prediction');
-        setPredicting(false);
-        return;
-      }
-
-      const response = await fetch('http://127.0.0.1:5000/predict', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(fiveWeeksData)
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Flask response:', data); // Debug log
-        // Handle different response formats from Flask
-        const pred = (data.trend || data.prediction || data.result || data.class || data.predicted_class).toLowerCase();
-        setPrediction(pred);
-      } else {
-        const errorData = await response.text();
-        console.error('Flask error response:', errorData);
-        setPrediction('Unable to generate prediction');
-      }
+      const result = await assessmentService.getTrendPrediction();
+      setPrediction(result.available ? result.trend : `Complete all three assessments in ${result.weeksNeeded} weeks first`);
     } catch (err) {
-      console.error('Error predicting trend:', err);
-      setPrediction('Error connecting to prediction service');
+      setPrediction(err.message);
     } finally {
       setPredicting(false);
     }

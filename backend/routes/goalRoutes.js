@@ -1,15 +1,17 @@
-const express = require('express');
-const router = express.Router();
-const goalController = require('../controllers/goalController');
-const auth = require('../middleware/authMiddleware');
+const router = require('express').Router();
+const controller = require('../controllers/goalController');
+const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { goals, params } = require('../validation/schemas');
 
-// All routes require authentication
-router.post('/start', auth, goalController.startGoal);
-router.get('/', auth, goalController.getGoals);
-router.get('/available', auth, goalController.getAvailableGoals);
-router.get('/latest-assessments', auth, goalController.getLatestAssessments);
-router.post('/:goalId/restart', auth, goalController.restartGoal);
-router.delete('/:goalId', auth, goalController.endGoal);
+const goalId = validate({ params: params('goalId') });
+
+router.use(verifyToken);
+router.post('/start', validate({ body: goals.start }), controller.startGoal);
+router.get('/', controller.getGoals);
+router.get('/available', controller.getAvailableGoals);
+router.get('/latest-assessments', controller.getLatestAssessments);
+router.post('/:goalId/restart', goalId, controller.restartGoal);
+router.delete('/:goalId', goalId, controller.endGoal);
 
 module.exports = router;
-

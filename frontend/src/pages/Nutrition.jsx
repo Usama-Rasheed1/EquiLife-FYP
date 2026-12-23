@@ -20,7 +20,7 @@ const Nutrition = () => {
     const fetchFoodList = async () => {
       try {
         const respPre = await fetch(`${import.meta.env.VITE_BACKEND_BASE_URL}/api/foods/predefined`);
-        const predefined = await respPre.json();
+        const predefined = (await respPre.json()).foods;
 
         // Try fetch user custom foods if logged in
         let custom = [];
@@ -30,7 +30,7 @@ const Nutrition = () => {
             const respCustom = await fetch(`${import.meta.env.VITE_BACKEND_BASE_URL}/api/foods/custom`, {
               headers: { Authorization: `Bearer ${token}` },
             });
-            if (respCustom.ok) custom = await respCustom.json();
+            if (respCustom.ok) custom = (await respCustom.json()).foods;
           }
         } catch (err) {
           console.warn('Could not fetch custom foods', err);
@@ -82,14 +82,14 @@ const Nutrition = () => {
           // Enrich meals with food names by looking up foodId in the Food collection
           // Fetch predefined and user custom foods to build a lookup map
           const predefinedResp = await fetch(`${import.meta.env.VITE_BACKEND_BASE_URL}/api/foods/predefined`);
-          const predefinedFoods = await predefinedResp.json();
+          const predefinedFoods = (await predefinedResp.json()).foods;
 
           let customFoods = [];
           try {
             const customResp = await fetch(`${import.meta.env.VITE_BACKEND_BASE_URL}/api/foods/custom`, {
               headers: { Authorization: `Bearer ${token}` },
             });
-            if (customResp.ok) customFoods = await customResp.json();
+            if (customResp.ok) customFoods = (await customResp.json()).foods;
           } catch (err) {
             // ignore if custom fetch fails
             console.warn('Could not fetch custom foods:', err);

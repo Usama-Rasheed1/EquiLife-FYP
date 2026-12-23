@@ -1,19 +1,19 @@
-const express = require('express');
-const router = express.Router();
+const router = require('express').Router();
 const controller = require('../controllers/gamificationController');
 const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { challenge } = require('../validation/schemas');
 
-router.post('/init', verifyToken, controller.init);
-router.get('/profile', verifyToken, controller.getProfile);
-router.get('/challenges', verifyToken, controller.listChallenges);
-router.post('/challenge/start', verifyToken, controller.startChallenge);
-router.post('/challenge/update', verifyToken, controller.updateProgress);
-router.post('/challenge/complete', verifyToken, controller.completeChallenge);
-router.post('/challenge/delete', verifyToken, controller.deleteChallenge);
-router.get('/leaderboard', verifyToken, controller.leaderboard);
-router.get('/rank', verifyToken, controller.rank);
+const body = validate({ body: challenge });
 
-// debug status (unprotected) - lightweight
-router.get('/debug/status', controller.debugStatus);
+router.use(verifyToken);
+router.post('/init', controller.init);
+router.get('/profile', controller.getProfile);
+router.get('/challenges', controller.listChallenges);
+router.post('/challenge/start', body, controller.startChallenge);
+router.post('/challenge/update', body, controller.updateProgress);
+router.post('/challenge/delete', body, controller.deleteChallenge);
+router.get('/leaderboard', controller.leaderboard);
+router.get('/rank', controller.rank);
 
 module.exports = router;

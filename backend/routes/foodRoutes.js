@@ -1,10 +1,11 @@
-const express = require('express');
-const router = express.Router();
-const foodController = require('../controllers/foodController');
-const auth = require('../middleware/authMiddleware');
+const router = require('express').Router();
+const controller = require('../controllers/foodController');
+const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { food } = require('../validation/schemas');
 
-router.get('/predefined', foodController.getPredefinedFoods);
-router.get('/custom', auth, foodController.getCustomFoods);
-router.post('/custom', auth, foodController.createCustomFood);
+router.get('/predefined', controller.getPredefinedFoods);
+router.get('/custom', verifyToken, controller.getCustomFoods);
+router.post('/custom', verifyToken, validate({ body: food.custom }), controller.createCustomFood);
 
 module.exports = router;

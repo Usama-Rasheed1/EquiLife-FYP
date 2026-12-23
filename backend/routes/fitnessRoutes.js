@@ -1,34 +1,22 @@
-const express = require('express');
-const router = express.Router();
-const fitnessController = require('../controllers/fitnessController');
-const auth = require('../middleware/authMiddleware');
+const router = require('express').Router();
+const controller = require('../controllers/fitnessController');
+const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { fitness, params } = require('../validation/schemas');
 
-// Public: list predefined exercises
-router.get('/predefined', fitnessController.getPredefinedExercises);
+const id = validate({ params: params('id') });
 
-// Protected: create custom exercise
-router.post('/custom', auth, fitnessController.createCustomExercise);
+router.get('/predefined', controller.getPredefinedExercises);
 
-// Protected: list user's custom exercises
-router.get('/custom', auth, fitnessController.getCustomExercises);
+router.use(verifyToken);
+router.get('/custom', controller.getCustomExercises);
+router.post('/custom', validate({ body: fitness.create }), controller.createCustomExercise);
+router.put('/custom/:id', id, validate({ body: fitness.update }), controller.updateCustomExercise);
+router.delete('/custom/:id', id, controller.deleteCustomExercise);
 
-// Protected: update custom exercise
-router.put('/custom/:id', auth, fitnessController.updateCustomExercise);
-
-// Protected: delete custom exercise
-router.delete('/custom/:id', auth, fitnessController.deleteCustomExercise);
-
-// Protected: add exercise log
-router.post('/log', auth, fitnessController.addExerciseLog);
-
-// Protected: get logs for a specific week (grouped by day)
-router.get('/logs/week', auth, fitnessController.getExerciseLogsByWeek);
-
-// Protected: update exercise log
-router.put('/log/:id', auth, fitnessController.updateExerciseLog);
-
-// Protected: delete exercise log
-router.delete('/log/:id', auth, fitnessController.deleteExerciseLog);
+router.post('/log', validate({ body: fitness.log }), controller.addExerciseLog);
+router.get('/logs/week', validate({ query: fitness.week }), controller.getExerciseLogsByWeek);
+router.put('/log/:id', id, validate({ body: fitness.updateLog }), controller.updateExerciseLog);
+router.delete('/log/:id', id, controller.deleteExerciseLog);
 
 module.exports = router;
-

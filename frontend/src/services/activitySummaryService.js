@@ -1,138 +1,27 @@
-import { getExerciseLogsByWeek, getWeekStart } from './fitnessService';
+import { startOfWeek, today } from '../lib/dates';
+import assessmentService from './assessmentService';
+import { getExerciseLogsByWeek } from './fitnessService';
+import { getDay } from './nutritionService';
 
-const BASE = import.meta.env.VITE_BACKEND_BASE_URL || 'http://localhost:5001';
+const percent = (done, of) => Math.round((Math.min(done, of) / of) * 100);
 
-function authHeaders() {
-  const token = localStorage.getItem('authToken');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  };
-}
-
-// Get activity summary data
+/** How much of this week's check-ins, workouts and today's meals are done. Throws if anything fails to load. */
 export async function getActivitySummary() {
-  try {
-    const [assessments, fitness, nutrition] = await Promise.all([
-      getAssessmentConsistency(),
-      getWorkoutCompletion(),
-      getMealLoggingAccuracy()
-    ]);
+  const [history, fitness, nutrition] = await Promise.all([
+    assessmentService.getUserHistory(),
+    getExerciseLogsByWeek(today()),
+    getDay(today()),
+  ]);
 
-    return {
-      assessmentConsistency: assessments.percentage,
-      workoutCompletion: fitness.workoutRate,
-      caloriesBurned: fitness.weeklyCalories,
-      mealLoggingAccuracy: nutrition.percentage
-    };
-  } catch (error) {
-    // Error handled silently
-    return {
-      assessmentConsistency: 0,
-      workoutCompletion: 0,
-      caloriesBurned: 0,
-      mealLoggingAccuracy: 0
-    };
-  }
-}
+  const monday = startOfWeek();
+  const kinds = new Set(history.results.filter((r) => new Date(r.createdAt) >= monday).map((r) => r.assessmentName));
+  const days = Object.values(fitness.activities);
+  const mainMeals = ['Breakfast', 'Lunch', 'Dinner'].filter((meal) => nutrition.meals[meal].length > 0);
 
-// Assessment Consistency
-async function getAssessmentConsistency() {
-  try {
-    const res = await fetch(`${BASE}/api/assessments/user/history`, { headers: authHeaders() });
-    if (!res.ok) return { percentage: 0 };
-    
-    const data = await res.json();
-    const assessments = data.results || [];
-    
-    if (assessments.length === 0) return { percentage: 0 };
-    
-    // Get current week's assessments
-    const now = new Date();
-    const weekStart = new Date(now);
-    const day = weekStart.getDay();
-    const diffToMonday = ((day + 6) % 7);
-    weekStart.setDate(weekStart.getDate() - diffToMonday);
-    weekStart.setHours(0, 0, 0, 0);
-    
-    const currentWeekAssessments = assessments.filter(a => {
-      const assessmentDate = new Date(a.createdAt);
-      return assessmentDate >= weekStart;
-    });
-    
-    // Count unique assessment types taken this week
-    const assessmentTypes = new Set();
-    currentWeekAssessments.forEach(a => {
-      assessmentTypes.add(a.assessmentName);
-    });
-    
-    // Calculate percentage: taken assessments / 3 total assessments * 100
-    const percentage = Math.round((assessmentTypes.size / 3) * 100);
-    return { percentage };
-  } catch (error) {
-    return { percentage: 0 };
-  }
-}
-
-// Workout Completion Rate
-async function getWorkoutCompletion() {
-  try {
-    // Get current week start date
-    const now = new Date();
-    const today = now.toISOString().slice(0, 10);
-    const weekStartStr = getWeekStart(today);
-    
-    
-    const data = await getExerciseLogsByWeek(weekStartStr, null);
-    
-    const activities = data.activities || {};
-    
-    // Count days with activities and total calories
-    let activeDays = 0;
-    let totalCalories = 0;
-    
-    Object.values(activities).forEach(dayActivities => {
-      if (dayActivities && dayActivities.length > 0) {
-        activeDays++;
-        dayActivities.forEach(activity => {
-          totalCalories += activity.caloriesBurned || 0;
-        });
-      }
-    });
-    
-    const workoutRate = Math.round((activeDays / 7) * 100);
-    return { workoutRate, weeklyCalories: totalCalories };
-  } catch (error) {
-    // Error handled silently
-    return { workoutRate: 0, weeklyCalories: 0 };
-  }
-}
-
-// Meal Logging Accuracy
-async function getMealLoggingAccuracy() {
-  try {
-    const today = new Date().toISOString().slice(0, 10);
-    const res = await fetch(`${BASE}/api/meals/daily?date=${today}`, { headers: authHeaders() });
-    if (!res.ok) return { percentage: 0 };
-    
-    const data = await res.json();
-    const meals = data.meals || {};
-    
-    // Count logged meals for today
-    let loggedMeals = 0;
-    const mealTypes = ['Breakfast', 'Lunch', 'Dinner'];
-    
-    mealTypes.forEach(mealType => {
-      if (meals[mealType] && meals[mealType].length > 0) {
-        loggedMeals++;
-      }
-    });
-    
-    // Calculate percentage based on 3 meals per day
-    const percentage = Math.round((loggedMeals / 3) * 100);
-    return { percentage: Math.min(percentage, 100) };
-  } catch (error) {
-    // Error handled silently
-    return { percentage: 0 };
-  }
+  return {
+    assessmentConsistency: percent(kinds.size, 3),
+    workoutCompletion: percent(days.filter((d) => d.length > 0).length, 7),
+    caloriesBurned: Math.round(days.flat().reduce((sum, log) => sum + (log.caloriesBurned || 0), 0)),
+    mealLoggingAccuracy: percent(mainMeals.length, 3),
+  };
 }

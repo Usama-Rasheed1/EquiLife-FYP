@@ -1,18 +1,18 @@
 const axios = require("axios");
+const AppError = require("../utils/AppError");
 
 /**
  * OpenRouter API Service
  * Handles AI-generated mental wellbeing suggestions
  */
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 /**
  * System prompt for mental wellbeing suggestions
  * Pre-defined and approved for assessment-based suggestions
  */
-let SYSTEM_PROMPT = `You are a mental wellbeing assistant integrated into a mental health assessment application. Context: 
+const SYSTEM_PROMPT = `You are a mental wellbeing assistant integrated into a mental health assessment application. Context: 
 - The user has completed a mental health assessment. - 
 Results are already stored in the database. - 
 You may receive: - Assessment type - Score - Severity level (optional) -
@@ -35,75 +35,57 @@ You may receive: - Assessment type - Score - Severity level (optional) -
     12. Do NOT sound urgent or alarming.
      Style guide: - Calm - Respectful - Non-clinical - Everyday language - Supportive but neutral Examples of acceptable 
      `
-// Build user prompt from assessment context
-const buildSuggestionPrompt = (context) => {
-  const {
-    assessmentType,
-    score,
-    severity,
-    age,
-  } = context;
+/**
+ * Builds the messages for one request. Everything about the user stays in this
+ * array: nothing may be stored at module level, or it would reach other users.
+ */
+const buildMessages = ({ assessmentType, score, severity, age }) => [
+  { role: "system", content: SYSTEM_PROMPT },
+  {
+    role: "user",
+    content: [
+      "Based on this assessment, give a brief, supportive suggestion in 1-3 sentences.",
+      `User age: ${age ?? "unknown"}`,
+      `Assessment: ${assessmentType}`,
+      `Most recent value: ${score}`,
+      `Severity level: ${severity}`,
+    ].join("\n"),
+  },
+];
 
-  SYSTEM_PROMPT += `Based on the user's assessment, please provide a brief, supportive suggestion tailored to their situation. Keep it 1–3 sentences.`;
-  SYSTEM_PROMPT += `\n\nUser age: ${age ?? "unknown"}\n`;
-  SYSTEM_PROMPT += `Assessment: ${assessmentType}\n`;
-  SYSTEM_PROMPT += `Most recent value: ${score}\n`;
-  SYSTEM_PROMPT += `Severity level: ${severity}\n`;
+const unavailable = () =>
+  new AppError(503, "SUGGESTION_UNAVAILABLE", "We could not create a suggestion right now. Please try again later.");
 
-  return SYSTEM_PROMPT;
-}
 const callOpenRouter = async (context) => {
-    if (!OPENROUTER_API_KEY) {
-    throw new Error("OPENROUTER_API_KEY environment variable is not set");
-}
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) throw unavailable();
 
-try {
-    const userPrompt = buildSuggestionPrompt(context);
-    console.log("Calling OpenRouter with prompt:", userPrompt);
-
+  let text;
+  try {
     const response = await axios.post(
       OPENROUTER_BASE_URL,
       {
         model: "openai/gpt-3.5-turbo", // Lightweight, reliable model
-        messages: [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT,
-          }
-        ],
+        messages: buildMessages(context),
         temperature: 0.7,
         max_tokens: 150, // Keep response concise
       },
       {
         headers: {
-          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://equilife.app"
+          "HTTP-Referer": "https://equilife.app",
         },
-        timeout: 100000, 
+        timeout: 20000,
       }
     );
-
-    // Extract text from response
-    if (response.data?.choices?.[0]?.message?.content) {
-      return response.data.choices[0].message.content.trim();
-    }
-
-    throw new Error("Invalid response format from OpenRouter");
+    text = response.data?.choices?.[0]?.message?.content?.trim();
   } catch (error) {
-    // Log error for debugging (but not the API key)
-    console.error("OpenRouter API error:", {
-      status: error.response?.status,
-      statusText: error.response?.statusText,
-      message: error.message,
-    });
-
-    // Re-throw with safe message
-    throw new Error("Failed to generate suggestion. Please try again.");
+    // Status only: the request holds health data and the key.
+    console.error("[openrouter] request failed:", error.response?.status || error.code || "unknown");
   }
+  if (!text) throw unavailable();
+  return text;
 };
 
-module.exports = {
-  buildSuggestionPrompt,
-  callOpenRouter,
-};
+module.exports = { buildMessages, callOpenRouter };

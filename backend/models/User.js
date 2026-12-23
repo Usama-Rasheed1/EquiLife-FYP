@@ -125,4 +125,9 @@ userSchema.pre("save", function (next) {
   next();
 });
 
+// Leaderboard and rank
+userSchema.index({ role: 1, totalPoints: -1 });
+// Admin lists, newest first
+userSchema.index({ role: 1, createdAt: -1 });
+
 module.exports = mongoose.model("User", userSchema);

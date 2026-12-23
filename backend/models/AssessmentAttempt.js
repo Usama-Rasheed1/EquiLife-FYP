@@ -16,11 +16,9 @@ const assessmentAttemptSchema = new mongoose.Schema(
     score: { type: Number, required: true },
     severity: { type: String, required: true },
     takenAt: { type: Date, default: Date.now, required: true },
-    weekStartDate: {
-      type: Date,
-      required: true,
-      index: true,
-    },
+    // UTC day as YYYY-MM-DD. With the unique index below, allows one attempt a day.
+    dayKey: { type: String },
+    weekStartDate: { type: Date, required: true },
     dayOfWeek: {
       type: Number,
       min: 1,
@@ -31,13 +29,11 @@ const assessmentAttemptSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound index for quick lookup: one test per assessment type per day
+// One attempt per assessment per day, guaranteed by the database.
+// Partial, because attempts from before the migration may have no dayKey.
 assessmentAttemptSchema.index(
-  { userId: 1, assessmentType: 1, takenAt: 1 },
-  { unique: false }
+  { userId: 1, assessmentType: 1, dayKey: 1 },
+  { unique: true, partialFilterExpression: { dayKey: { $type: "string" } } }
 );
-
-// Index for efficient weekly queries
-assessmentAttemptSchema.index({ userId: 1, weekStartDate: 1 });
 
 module.exports = mongoose.model("AssessmentAttempt", assessmentAttemptSchema);
