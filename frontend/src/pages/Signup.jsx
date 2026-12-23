@@ -29,7 +29,7 @@ export default function Signup() {
     }
   };
 
-  if (verifying) return <OTPVerification email={form.email} onSuccess={(res) => navigate(homeFor(res.role), { replace: true })} onBack={() => setVerifying(false)} backLabel="Use a different email" />;
+  if (verifying) return <OTPVerification email={form.email} verifyFunc={(email, otp) => authService.verifyEmailOTP(email, otp, form.password)} onSuccess={(res) => navigate(homeFor(res.role), { replace: true })} onBack={() => setVerifying(false)} backLabel="Use a different email" />;
   return (
     <AuthPage title="Create your account" intro="It is free. We will email you a code to check that the address is yours." footer={<>Already have an account? <Link className="link" to="/signin">Sign in</Link></>}>
       <form onSubmit={submit} className="space-y-4">

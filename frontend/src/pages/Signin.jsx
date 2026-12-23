@@ -36,7 +36,7 @@ export default function Signin() {
   };
 
   if (alreadyIn) return <Navigate to="/dashboard" replace />;
-  if (verifying) return <OTPVerification email={email} onSuccess={(res) => enter(res.role)} onBack={() => { setVerifying(false); setPassword(''); }} backLabel="Back to sign in" />;
+  if (verifying) return <OTPVerification email={email} verifyFunc={(address, otp) => authService.verifyEmailOTP(address, otp, password)} onSuccess={(res) => enter(res.role)} onBack={() => { setVerifying(false); setPassword(''); }} backLabel="Back to sign in" />;
   return (
     <AuthPage title="Welcome back" intro="Sign in to see how your week is going." footer={<>New here? <Link className="link" to="/signup">Create an account</Link></>}>
       {params.get('ended') && !error && <Notice className="mb-5">You were signed out. Sign in again to continue.</Notice>}

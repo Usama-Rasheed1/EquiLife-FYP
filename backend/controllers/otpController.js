@@ -1,5 +1,7 @@
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
+const { auth } = require('../validation/schemas');
 const { generateAccessToken } = require('../utils/token');
 const otpService = require('../services/otpService');
 const { disconnectUser } = require('../services/realtime');
@@ -32,14 +34,23 @@ exports.register = async (req, res) => {
   res.status(201).json({ ok: true, message: 'Account created. We sent a code to your email.', user: publicUser(user) });
 };
 
-/** POST /api/auth/verify-email-otp */
+/**
+ * POST /api/auth/verify-email-otp
+ * `password` is the one typed at signup. Someone else may have signed up with the same
+ * email in the meantime, so the person who has the code decides which password counts.
+ */
 exports.verifyEmailOTP = async (req, res) => {
-  const { email, otp } = req.valid.body;
+  const { email, otp, password } = req.valid.body;
   const user = await User.findOne({ email });
   // Same answer whether the account is missing, already verified or the code is wrong.
   if (!user || user.isVerified) throw otpService.invalid();
 
   await otpService.checkCode(user, 'verify', otp, { consume: true });
+  if (password && !(await bcrypt.compare(password, user.password))) {
+    const checked = auth.register.shape.password.safeParse(password);
+    if (!checked.success) throw new AppError(400, 'VALIDATION_ERROR', checked.error.issues[0].message);
+    user.password = password;
+  }
   user.isVerified = true;
   await user.save();
   res.json({

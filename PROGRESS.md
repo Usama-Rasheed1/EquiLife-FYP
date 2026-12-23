@@ -24,14 +24,17 @@
 - [x] DATABASE.md
 
 ## Phase 5: Interface
-- [ ] Design system
-- [ ] Each screen: responsive, accessible, loading, empty and error states
+- [x] Design system, described in [DESIGN.md](DESIGN.md)
+- [x] Each screen: responsive, accessible, loading, empty and error states
+- [x] Checked in Chrome at 1280 and 375 pixels: overflow, contrast, names, target sizes, console errors
+- [x] Checked in Chrome: signup, code, password reset, check-in, food, exercise, live chat, reporting
 
 ## Phase 6: Final review
-- [ ] Full diff review and fixes
-- [ ] MORNING_REPORT.md
+- [x] Full diff review and fixes
+- [x] [MORNING_REPORT.md](MORNING_REPORT.md)
 
 ## Blocked log
 | What | Attempts | Outcome |
 |---|---|---|
 | Download of the MongoDB test binary | 2 failed (network kept dropping) | Not needed: tests start their own process from the `mongod.exe` already installed here |
+| Security updates of npm packages (`npm audit fix`) | 3 failed (registry unreachable) | Not done. Do it by hand, see MORNING_REPORT.md |

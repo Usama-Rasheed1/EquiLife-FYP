@@ -251,10 +251,11 @@ export const PageHeader = ({ title, children, action }) => (
 );
 
 export function Pagination({ page, pages, total, noun, onPage }) {
-  if (pages <= 1) return <p className="mt-4 text-sm text-ink-soft">{total} {noun}</p>;
+  const count = `${total} ${total === 1 ? noun.replace(/s$/, '') : noun}`;
+  if (pages <= 1) return <p className="mt-4 text-sm text-ink-soft">{count}</p>;
   return (
     <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-ink-soft">Page {page} of {pages}, {total} {noun}</p>
+      <p className="text-sm text-ink-soft">Page {page} of {pages}, {count}</p>
       <div className="flex gap-2">
         <Button kind="secondary" small disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
         <Button kind="secondary" small disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>

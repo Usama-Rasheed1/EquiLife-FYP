@@ -8,7 +8,7 @@ const { otpRequestLimiter, otpVerifyLimiter, loginLimiter, passwordLimiter } = r
 
 // Signup
 router.post('/register', otpRequestLimiter, validate({ body: auth.register }), otpController.register);
-router.post('/verify-email-otp', otpVerifyLimiter, validate({ body: auth.emailAndOtp }), otpController.verifyEmailOTP);
+router.post('/verify-email-otp', otpVerifyLimiter, validate({ body: auth.verifyEmail }), otpController.verifyEmailOTP);
 router.post('/resend-email-otp', otpRequestLimiter, validate({ body: auth.emailOnly }), otpController.resendEmailOTP);
 
 // Password reset

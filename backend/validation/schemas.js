@@ -41,6 +41,7 @@ const auth = {
   register: z.object({ fullName, email, password: newPassword }),
   emailOnly: z.object({ email }),
   emailAndOtp: z.object({ email, otp }),
+  verifyEmail: z.object({ email, otp, password: anyPassword.optional() }),
   resetPassword: z.object({ email, otp, newPassword }),
   login: z.object({ email, password: anyPassword }),
   changePassword: z.object({ currentPassword: anyPassword, newPassword }),

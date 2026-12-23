@@ -54,6 +54,18 @@ describe('email code', () => {
     assert.equal(profile.body.user.password, undefined);
   });
 
+  test('someone who signs up with the same email cannot slip in their own password', async () => {
+    const email = 'victim@example.test';
+    await signup(email);
+    await request(app).post('/api/auth/register').send({ fullName: 'Mallory', email, password: 'mallory-pass' });
+    const res = await request(app).post('/api/auth/verify-email-otp').send({ email, otp: lastCode(email), password: 'the-real-password' });
+    assert.equal(res.status, 200);
+    assert.equal((await request(app).get('/api/auth/profile').set(bearer(res.body.accessToken))).status, 200);
+    const login = (password) => request(app).post('/api/auth/login').send({ email, password });
+    assert.equal((await login('mallory-pass')).status, 401);
+    assert.equal((await login('the-real-password')).status, 200);
+  });
+
   test('a wrong code is refused and the right one still works', async () => {
     const email = 'wrong@example.test';
     await signup(email);

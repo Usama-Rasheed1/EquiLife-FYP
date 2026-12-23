@@ -20,7 +20,7 @@ export default function Toasts({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 lg:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 top-16 z-50 flex flex-col items-center gap-2 lg:bottom-6 lg:top-auto">
         {toasts.map(({ id, kind, text }) => (
           <div key={id} className="on-dark pointer-events-auto flex max-w-md animate-rise items-center gap-3 rounded-control bg-ink py-1 pl-4 pr-1 text-white shadow-float">
             {kind === 'good' ? <CircleCheck size={20} className="shrink-0 text-sky" aria-hidden="true" /> : <CircleAlert size={20} className="shrink-0 text-[#ffb4ab]" aria-label="Problem" />}

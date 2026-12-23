@@ -11,7 +11,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** Asks for the six-digit code that was emailed. Calls onSuccess(response, code). */
 export default function OTPVerification({
   email, onSuccess, onBack, backLabel = 'Back',
-  verifyFunc = authService.verifyEmailOTP,
+  verifyFunc,
   resendFunc = authService.resendEmailOTP,
   expectToken = true,
   title = 'Check your email',

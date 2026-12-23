@@ -20,3 +20,17 @@ Choices made without asking, with the reason for each. The safer option was take
 | 14 | Admin accounts are created with `ADMIN_EMAIL` and `ADMIN_PASSWORD`, not fixed passwords. | The old passwords are public in the code. |
 | 15 | Your running server on port 5001 was left alone. The demo server used port 5101. | It is your program and may use real data. Two read-only requests to public addresses reached it by accident. |
 | 16 | Trend prediction now needs five weeks with all three assessments. | The old version sent empty values to the model, which makes the result meaningless. |
+| 17 | The general limit is 1,000 a minute per address (first set to 300). | A campus or a mobile network can share one address. Sign-in, codes, messages and reports keep their own strict limits. |
+| 18 | A weight goal is refused when its target would be below BMI 18.5. | The app should not encourage unsafe weight loss. |
+| 19 | Claims on the public pages that nothing in the project supports were removed: 3,000+ users, 5+ countries, a 4.7 rating, 24x7 emergency help, a team of clinicians and a premium tier. | They could mislead people about their health care. Put back any that are true. |
+| 20 | The contact form opens the person's own email app. | There is no backend for it, and the old form only pretended to send. |
+| 21 | Links to Terms and Privacy pages were removed. | The pages do not exist. An app with health data needs them before launch. |
+| 22 | The wellness index only uses real data, with a GHQ-12 maximum of 12. | The old one filled gaps with invented values. |
+| 23 | Labels such as "low metabolism" were dropped, and BMI and body fat ranges are shown for adults only. | The formulas do not support them. |
+| 24 | The "Get Help" button was removed. Support is now shown with the check-in result. | It led nowhere. |
+| 25 | "High-risk monitoring" and "Content" are out of the admin menu. Their addresses still work. | They are placeholders without a function. |
+| 26 | People without a photo get their initials, not a gendered picture. | It works for everyone. |
+| 27 | The profile is no longer stored in the browser, only the sign-in token. | Health data should not stay on a shared computer. |
+| 28 | Goals, Challenges and a Snacks meal were added to the interface. | The backend had them, but people could hardly find them. |
+| 29 | Old interface components that nothing uses were kept and excluded from lint. | You may want to look through them before deleting. The list is in `frontend/eslint.config.js`. |
+| 30 | When an email is confirmed, the password typed at signup by the person holding the code is the one that counts. | Otherwise someone else could sign up with the same email in between, and the owner's code would confirm the stranger's password. |

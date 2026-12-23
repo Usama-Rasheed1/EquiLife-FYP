@@ -36,7 +36,7 @@ Base address: `http://localhost:5001` in development. All bodies are JSON, up to
 | Method and path | Sign-in | Body | Returns |
 |---|---|---|---|
 | POST `/register` | | `fullName, email, password` | 201 `user`; mails a code |
-| POST `/verify-email-otp` | | `email, otp` | `accessToken, role, user` |
+| POST `/verify-email-otp` | | `email, otp`, and the `password` typed at signup | `accessToken, role, user`. If someone else signed up with the same email in between, this password replaces theirs |
 | POST `/resend-email-otp` | | `email` | The same answer for every email |
 | POST `/login` | | `email, password` | `accessToken, role`. An unverified account gets 403 with `requiresOTPVerification: true` and a new code |
 | POST `/request-password-reset` | | `email` | The same answer for every email |
