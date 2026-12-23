@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "main": "app.js",
+  "main": "server.js",
   "scripts": {
     "test": "node tests/run.js",
     "start": "node server.js",
@@ -9,7 +9,9 @@
     "seed:assessments": "node scripts/seedAssessments.js",
     "seed:admin": "node scripts/seedAdminUsers.js",
     "seed:all": "node scripts/seedAssessments.js && node scripts/seedWeeklyAssessments.js && node scripts/seedAssessmentResults.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "migrate": "node scripts/migrate.js",
+    "dev:demo": "node scripts/devServer.js"
   },
   "keywords": [],
   "author": "",

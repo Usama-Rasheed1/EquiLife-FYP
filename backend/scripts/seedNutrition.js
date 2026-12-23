@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /*
 Seed script for nutrition (Diet) collection.
 Usage: NODE_ENV=development node backend/scripts/seedNutrition.js

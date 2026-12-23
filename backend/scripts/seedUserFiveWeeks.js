@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /**
  * Seed Script: Ensure a specific user has 5 weeks of WeeklyAssessmentSummary
  * Usage:

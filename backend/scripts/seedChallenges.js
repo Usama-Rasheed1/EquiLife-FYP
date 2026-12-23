@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 // Lightweight seeder for default challenges
 // Usage: node scripts/seedChallenges.js
 

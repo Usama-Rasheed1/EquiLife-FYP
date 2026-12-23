@@ -1,32 +1,26 @@
+/** Adds the three assessments. Safe to run again: they are updated and keep their ids. */
 require('dotenv').config();
 const mongoose = require('mongoose');
 const Assessment = require('../models/Assessment');
+const assessments = require('../data/assessments');
 
-const assessmentData = require('../data/assessments');
-
-const seedAssessments = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('Connected to MongoDB');
-
-    // Clear existing assessments
-    await Assessment.deleteMany({});
-    console.log('Cleared existing assessments');
-
-    // Insert new assessments
-    const created = await Assessment.insertMany(assessmentData);
-    console.log(`✓ Successfully seeded ${created.length} assessments`);
-
-    created.forEach((assessment) => {
-      console.log(`  - ${assessment.name} (${assessment.totalQuestions} questions)`);
-    });
-
-    await mongoose.connection.close();
-    console.log('Database connection closed');
-  } catch (err) {
-    console.error('Seeding error:', err);
-    process.exit(1);
+async function seed() {
+  for (const data of assessments) {
+    const doc = (await Assessment.findOne({ name: data.name })) || new Assessment();
+    doc.set(data);
+    await doc.save();
   }
-};
+  return assessments.length;
+}
 
-seedAssessments();
+if (require.main === module) {
+  if (!process.env.MONGO_URI) throw new Error('Set MONGO_URI first.');
+  mongoose
+    .connect(process.env.MONGO_URI)
+    .then(seed)
+    .then((n) => console.log(`${n} assessments are ready`))
+    .catch((err) => { console.error(err.message); process.exitCode = 1; })
+    .finally(() => mongoose.disconnect());
+}
+
+module.exports = seed;

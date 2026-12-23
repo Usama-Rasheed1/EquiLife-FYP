@@ -10,18 +10,18 @@
 - [x] Tests: signup, OTP, login, groups, realtime chat (23 pass on the original code)
 
 ## Phase 3: Backend and API
-- [ ] Shared validation, errors and pagination
-- [ ] Auth, OTP and sessions
-- [ ] Authorization on every route and socket event
-- [ ] Rate limits, CORS, headers
-- [ ] Assessments, goals, gamification, fitness, meals fixes
-- [ ] Frontend updated for API changes
-- [ ] API.md
+- [x] Shared validation, errors and pagination
+- [x] Auth, OTP and sessions
+- [x] Authorization on every route and socket event
+- [x] Rate limits, CORS, headers
+- [x] Assessments, goals, gamification, fitness, meals fixes
+- [x] Frontend updated for API changes
+- [x] API.md
 
 ## Phase 4: Database
-- [ ] Indexes, constraints and queries
-- [ ] Migrations with rollbacks, tested on test data
-- [ ] DATABASE.md
+- [x] Indexes, constraints and queries
+- [x] Migrations with rollbacks, tested on test data
+- [x] DATABASE.md
 
 ## Phase 5: Interface
 - [ ] Design system

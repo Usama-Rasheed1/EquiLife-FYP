@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');

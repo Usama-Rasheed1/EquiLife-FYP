@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /**
  * Seed Script: Create a comprehensive 5-week dataset for one user.
  * - Creates DailyLog entries (calories/macros) for each day across 5 weeks
