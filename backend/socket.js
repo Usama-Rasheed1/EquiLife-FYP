@@ -115,6 +115,8 @@ const initializeSocket = (server) => {
       console.log(`User disconnected: ${socket.data.userId || socket.id}, reason: ${reason}`);
     });
   });
+
+  return io;
 };
 
 // Return members of a room: [{ socketId, userId }]

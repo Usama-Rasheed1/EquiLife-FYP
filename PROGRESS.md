@@ -6,8 +6,8 @@
 - [x] Write AUDIT.md, DECISIONS.md, PROGRESS.md
 
 ## Phase 2: Safety net
-- [ ] In-memory test database and mocked mailer
-- [ ] Tests: signup, OTP, login, groups, realtime chat
+- [x] In-memory test database and mocked mailer
+- [x] Tests: signup, OTP, login, groups, realtime chat (23 pass on the original code)
 
 ## Phase 3: Backend and API
 - [ ] Shared validation, errors and pagination
@@ -34,4 +34,4 @@
 ## Blocked log
 | What | Attempts | Outcome |
 |---|---|---|
-| Download of the MongoDB test binary | 1 failed (network dropped at 433 of 925 MB) | Resuming the partial file |
+| Download of the MongoDB test binary | 2 failed (network kept dropping) | Not needed: tests start their own process from the `mongod.exe` already installed here |

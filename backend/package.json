@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node tests/run.js",
     "start": "node server.js",
     "seed:predefined": "node scripts/seedPredefined.js",
     "seed:assessments": "node scripts/seedAssessments.js",
     "seed:admin": "node scripts/seedAdminUsers.js",
-    "seed:all": "node scripts/seedAssessments.js && node scripts/seedWeeklyAssessments.js && node scripts/seedAssessmentResults.js"
+    "seed:all": "node scripts/seedAssessments.js && node scripts/seedWeeklyAssessments.js && node scripts/seedAssessmentResults.js",
+    "lint": "eslint ."
   },
   "keywords": [],
   "author": "",
@@ -21,11 +22,20 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "express-rate-limit": "^7.1.5",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.15.2",
     "node-cron": "^3.0.2",
     "nodemailer": "^7.0.12",
     "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3"
+    "socket.io-client": "^4.8.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2"
   }
 }
