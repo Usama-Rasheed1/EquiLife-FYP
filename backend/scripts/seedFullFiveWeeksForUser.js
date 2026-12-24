@@ -25,6 +25,7 @@ const WeeklyAssessmentSummary = require('../models/WeeklyAssessmentSummary');
 const Goal = require('../models/Goal');
 const Gamification = require('../models/Gamification');
 const Assessment = require('../models/Assessment');
+const { severityFor } = require('../services/assessmentScoring');
 
 const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/fyp-equilife';
 
@@ -36,17 +37,16 @@ function dateToYMD(d) {
 }
 
 async function connect() {
-  // Note: modern MongoDB driver ignores useNewUrlParser/useUnifiedTopology options
   await mongoose.connect(mongoUri);
 }
     
 async function findUser() {
   const seedUserId = process.env.SEED_USER_ID;
-  const seedEmail = ('usamara760@gmail.com').trim().toLowerCase();
+  const seedEmail = (process.env.SEED_USER_EMAIL || '').trim().toLowerCase();
+  if (!seedUserId && !seedEmail) throw new Error('Set SEED_USER_ID or SEED_USER_EMAIL to choose the user.');
   let user = null;
   if (seedUserId) user = await User.findById(seedUserId).lean();
   if (!user && seedEmail) user = await User.findOne({ email: seedEmail }).lean();
-  if (!user) user = await User.findOne().lean();
   if (!user) throw new Error('No user found to seed');
   return user;
 }
@@ -169,7 +169,7 @@ async function seed() {
           assessmentName: name,
           totalScore: score,
           answers: {},
-          severityLabel: (name === 'GAD-7' ? (score <=4 ? 'Minimal' : score<=9 ? 'Mild' : 'Moderate') : ''),
+          severityLabel: severityFor(name, score),
           createdAt: takenAt
         }).catch(()=>null);
 
@@ -179,7 +179,7 @@ async function seed() {
           userId: user._id,
           assessmentType: name,
           score,
-          severity: 'N/A',
+          severity: severityFor(name, score),
           takenAt,
           weekStartDate: weekStart,
           dayOfWeek

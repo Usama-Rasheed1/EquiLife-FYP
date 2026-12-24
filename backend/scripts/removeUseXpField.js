@@ -9,7 +9,7 @@ const MONGO = process.env.MONGO_URI || 'mongodb://localhost:27017/equilife';
 
 async function run() {
   try {
-    await mongoose.connect(MONGO, { useNewUrlParser: true, useUnifiedTopology: true });
+    await mongoose.connect(MONGO);
     console.log('Connected to MongoDB');
 
     // Find all users with use_xp field

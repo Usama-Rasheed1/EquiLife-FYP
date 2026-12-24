@@ -12,7 +12,7 @@ const Diet = require('../models/Diet');
 
 async function connect() {
   const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/equilife';
-  await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
+  await mongoose.connect(uri);
   console.log('Connected to', uri);
 }
 

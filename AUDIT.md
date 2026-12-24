@@ -67,6 +67,19 @@ Checked against the code and the tests after all changes.
 | H19 | Fixed | Test: people who took an assessment last week are not reminded |
 | H20 | Fixed | `npm audit` finds 0 vulnerabilities in both packages. All tests, 38 screen checks and 6 user flows pass on the new versions |
 
+## Status of Medium and Low issues
+
+Checked against the code. The line numbers in the tables below refer to the original code.
+
+| ID | Status | Note |
+|---|---|---|
+| M1 to M22 | Fixed | Some of the old code is still in unused files, for example the hard-coded email in `WellnessChart.jsx` (M14) |
+| M23 | Partly fixed | The address is a setting (`PREDICTOR_URL`) and debug mode is off. The model still needs scikit-learn 1.6.1, or new training |
+| L1, L2 | Left on purpose | Nothing uses these files. They are listed in MORNING_REPORT.md so you can decide |
+| L3 to L6 | Fixed | |
+| L7 | Fixed | All scripts use `MONGO_URI`. Several could no longer start at all. Now a test runs every seed and maintenance script |
+| L8 | Partly fixed | The contact form opens the visitor's email app. Terms and Privacy pages do not exist, and the dead links are gone |
+
 ## Critical
 
 | ID | Issue | Where |

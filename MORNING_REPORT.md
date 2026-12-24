@@ -37,6 +37,7 @@ Sign in with the password `demo-pass-1` as `demo@example.test` (five weeks of da
 - Check-in scores, weekly trends, goals, challenge points, exercise and meal totals were wrong in several cases. The details are in [AUDIT.md](AUDIT.md).
 - An answer about self-harm in the PHQ-9 now shows a support message.
 - A weight goal cannot aim below a healthy weight.
+- The seed and maintenance scripts work again. Several could not start, some because of the Mongoose update. `seedUserFiveWeeks.js` and `seedFullFiveWeeksForUser.js` now need `SEED_USER_EMAIL` or `SEED_USER_ID`.
 
 **Database**
 - Eight migrations, each with a rollback, plus indexes for the slow queries. They ran only on test data. See [DATABASE.md](DATABASE.md).
@@ -52,7 +53,7 @@ The API is described in [API.md](API.md). The choices I made for you are in [DEC
 
 | Check | Before | Now |
 |---|---|---|
-| Backend tests | None | 72 of 72 pass |
+| Backend tests | None | 76 of 76 pass |
 | Frontend tests | None | 8 of 8 pass |
 | Known vulnerabilities | 18 backend, 27 frontend | 0 and 0 |
 | Backend lint | None | No problems |

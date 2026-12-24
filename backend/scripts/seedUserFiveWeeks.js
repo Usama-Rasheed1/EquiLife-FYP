@@ -13,18 +13,17 @@ require('./helpers/localOnly'); // writes demo data
 const mongoose = require('mongoose');
 const WeeklyAssessmentSummary = require('../models/WeeklyAssessmentSummary');
 const User = require('../models/User');
+const { severityFor } = require('../services/assessmentScoring');
 
 const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/fyp-equilife';
 
 async function run() {
   try {
-    await mongoose.connect(mongoUri, { useNewUrlParser: true, useUnifiedTopology: true });
+    await mongoose.connect(mongoUri);
     console.log('Connected to MongoDB');
 
     const seedUserId = process.env.SEED_USER_ID;
-    // Allow email via env, otherwise default to the common test email
-    const seedEmailRaw =  "m.tayyab33600@gmail.com";
-    const seedEmail = seedEmailRaw && seedEmailRaw.trim().toLowerCase();
+    const seedEmail = (process.env.SEED_USER_EMAIL || '').trim().toLowerCase();
 
     let user = null;
     if (seedUserId) {
@@ -47,10 +46,7 @@ async function run() {
 
       console.log('Using user email:', user.email, 'id:', user._id);
     } else {
-      // fallback: use first existing user
-      user = await User.findOne().lean();
-      if (!user) throw new Error('No users found in database. Create one first.');
-      console.log('No SEED_USER_ID/EMAIL provided; using first user:', user._id, user.email);
+      throw new Error('Set SEED_USER_ID or SEED_USER_EMAIL to choose the user.');
     }
 
     const userId = user._id;
@@ -169,13 +165,7 @@ async function run() {
           createdAt: { $gte: weekStart, $lte: weekEnd },
         }).lean().catch(()=>null);
         // Precompute severity label for use in both Result and Attempt upserts
-        const severityMap = {
-          'GAD-7': (s) => (s <= 4 ? 'Minimal' : s <= 9 ? 'Mild' : s <= 14 ? 'Moderate' : 'Severe'),
-          'PHQ-9': (s) => (s <= 4 ? 'Minimal' : s <= 9 ? 'Mild' : s <= 14 ? 'Moderate' : s <= 19 ? 'Moderately Severe' : 'Severe'),
-          'GHQ-12': (s) => (s <= 12 ? 'Low' : s <= 20 ? 'Moderate' : 'High'),
-        };
-
-        const severityLabel = (severityMap[assessmentName] && severityMap[assessmentName](score)) || 'Unknown';
+        const severityLabel = severityFor(assessmentName, score);
 
         if (existingResult && !overwrite) {
           console.log(`${assessmentName} AssessmentResult exists for week ${wk} — skipping`);

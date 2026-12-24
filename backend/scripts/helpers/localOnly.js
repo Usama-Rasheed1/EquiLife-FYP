@@ -1,7 +1,7 @@
 /** Stops demo and test-data scripts from running against anything but a database on this computer. */
 require('dotenv').config();
 
-const uri = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://localhost:27017/equilife';
+const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/equilife';
 const hosts = uri.replace(/^mongodb(\+srv)?:\/\//, '').replace(/^.*@/, '').split(/[/?]/)[0].split(',');
 const isLocal = !uri.startsWith('mongodb+srv') && hosts.every((h) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(h));
 

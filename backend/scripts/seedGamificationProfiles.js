@@ -7,7 +7,7 @@ const Gamification = require('../models/Gamification');
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/equilife');
+    await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/equilife');
     console.log('MongoDB connected for seeding gamification profiles');
   } catch (error) {
     console.error('MongoDB connection error:', error);

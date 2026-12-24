@@ -1,47 +1,27 @@
+/**
+ * Works out BMI, BMR and daily calories again for one user.
+ * Usage: node scripts/recalculateBMR.js <user id>
+ */
+require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../models/User');
-require('dotenv').config();
 
-async function recalculateBMR() {
-  try {
-    await mongoose.connect('mongodb://localhost:27017/equilife');
-    console.log('Connected to MongoDB');
-
-    // Find user with the specific ID from your log
-    const user = await User.findById('695815b27906aa8cc50e13a4');
-    
-    if (user) {
-      console.log('Found user:', {
-        id: user._id,
-        heightCm: user.heightCm,
-        weightKg: user.weightKg,
-        dob: user.dob,
-        age: user.age,
-        gender: user.gender,
-        bmi: user.bmi,
-        bmr: user.bmr
-      });
-
-      // Force recalculation by saving
-      await user.save();
-      console.log('User saved, triggering recalculation');
-      
-      // Fetch updated user
-      const updatedUser = await User.findById('695815b27906aa8cc50e13a4');
-      console.log('Updated user:', {
-        age: updatedUser.age,
-        bmi: updatedUser.bmi,
-        bmr: updatedUser.bmr
-      });
-    } else {
-      console.log('User not found');
-    }
-
-  } catch (error) {
-    console.error('Error:', error);
-  } finally {
-    await mongoose.disconnect();
-  }
+const userId = process.argv[2];
+if (!mongoose.isValidObjectId(userId)) {
+  console.error('Usage: node scripts/recalculateBMR.js <user id>');
+  process.exit(1);
 }
 
-recalculateBMR();
+(async () => {
+  await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/equilife');
+  const user = await User.findById(userId);
+  if (!user) throw new Error('User not found.');
+  const before = { bmi: user.bmi, bmr: user.bmr };
+  await user.save(); // the model does the calculation
+  console.log('Before:', before, 'After:', { bmi: user.bmi, bmr: user.bmr });
+})()
+  .catch((err) => {
+    console.error(err.message);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());

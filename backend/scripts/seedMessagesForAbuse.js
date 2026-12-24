@@ -8,7 +8,7 @@ const seedMessages = async () => {
   try {
     // Connect to MongoDB
     const mongoUrl = process.env.MONGO_URI || 'mongodb://localhost:27017/equilife';
-    await mongoose.connect(mongoUrl, { useNewUrlParser: true, useUnifiedTopology: true });
+    await mongoose.connect(mongoUrl);
     console.log('Connected to MongoDB');
 
     // Get or create test users

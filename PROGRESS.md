@@ -37,6 +37,8 @@
 - [x] Every Critical and High issue checked again, with evidence in [AUDIT.md](AUDIT.md)
 - [x] Security updates: 0 known vulnerabilities in both packages
 - [x] Everything tested again on the updated packages
+- [x] Every Medium and Low issue checked again, with its status in [AUDIT.md](AUDIT.md)
+- [x] Seed and maintenance scripts repaired, and each one now runs in a test
 
 ## Blocked log
 | What | Attempts | Outcome |
