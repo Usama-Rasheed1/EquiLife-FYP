@@ -43,4 +43,4 @@
 |---|---|---|
 | Download of the MongoDB test binary | 2 failed (network kept dropping) | Not needed: tests start their own process from the `mongod.exe` already installed here |
 | Security updates of npm packages | 3 failed at first (network kept dropping) | Done later, when the network came back |
-| `OVERNIGHT.md` | Searched the folder and the git history | The file does not exist. The mission text you pasted was followed instead |
+| `OVERNIGHT.md` | Searched the folder and the git history | Solved: you confirmed that the pasted mission text is the plan. It is now saved, word for word, as [OVERNIGHT.md](OVERNIGHT.md) |
