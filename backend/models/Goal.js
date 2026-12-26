@@ -4,14 +4,12 @@ const goalSchema = new mongoose.Schema({
   userId: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User', 
-    required: true, 
-    index: true 
+    required: true
   },
   goalType: {
     type: String,
     required: true,
-    enum: ['weight', 'gad7', 'phq9', 'ghq12', 'protein', 'calories_burned'],
-    index: true
+    enum: ['weight', 'gad7', 'phq9', 'ghq12', 'protein', 'calories_burned']
   },
   title: { type: String, required: true },
   description: { type: String },
@@ -35,6 +33,8 @@ const goalSchema = new mongoose.Schema({
     enum: ['not_started', 'in_progress', 'almost_done', 'completed'],
     default: 'in_progress'
   },
+  // False once completed. Kept in step with status by the save hook below.
+  isActive: { type: Boolean, default: true },
   // Activation and completion times
   activatedAt: { type: Date, default: Date.now },
   completedAt: { type: Date },
@@ -43,14 +43,22 @@ const goalSchema = new mongoose.Schema({
   previousCompletionAt: { type: Date }
 }, { timestamps: true });
 
-// Compound index to prevent duplicate active goals of the same type
-goalSchema.index({ userId: 1, goalType: 1, status: 1 });
+goalSchema.pre('save', function () {
+  this.isActive = this.status !== 'completed';
+});
+
+goalSchema.index({ userId: 1, activatedAt: -1 });
+// One active goal of each type per person, guaranteed by the database
+goalSchema.index(
+  { userId: 1, goalType: 1 },
+  { unique: true, partialFilterExpression: { isActive: true } }
+);
 
 // Method to update progress
 goalSchema.methods.updateProgress = function() {
   const { baseValue, targetValue, currentValue, improvementDirection } = this;
   
-  let progress = 0;
+  let progress;
   
   if (improvementDirection === 'decrease') {
     // For decrease: progress = (baseValue - currentValue) / (baseValue - targetValue) * 100

@@ -1,88 +1,52 @@
-const express = require("express");
-const cookieParser = require("cookie-parser");
-const app = express();
+const express = require('express');
+const helmet = require('helmet');
+const { allowedOrigins } = require('./config/env');
+const { apiLimiter } = require('./middleware/rateLimiters');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
 
-// lightweight CORS handling for dev: allow requests and preflight from the frontend
+const app = express();
+app.disable('x-powered-by');
+
+// Behind a proxy (most hosting), set TRUST_PROXY to the number of proxies, usually 1.
+// Without it, rate limits would treat every visitor as one person.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// Only the websites listed in CLIENT_ORIGIN may call the API from a browser.
 app.use((req, res, next) => {
-  res.header("Access-Control-Allow-Origin", "*");
-  res.header(
-    "Access-Control-Allow-Headers",
-    "Origin, X-Requested-With, Content-Type, Accept, Authorization"
-  );
-  if (req.method === "OPTIONS") {
-    res.header(
-      "Access-Control-Allow-Methods",
-      "GET,POST,PUT,PATCH,DELETE,OPTIONS"
-    );
-    return res.status(200).end();
+  const { origin } = req.headers;
+  res.vary('Origin');
+  if (origin && allowedOrigins().includes(origin)) {
+    res.set({
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+      'Access-Control-Max-Age': '600',
+    });
   }
-  next();
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  return next();
 });
 
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ limit: "50mb", extended: true }));
-app.use(cookieParser());
+app.get('/health', (req, res) => res.json({ ok: true }));
 
-const authRoutes = require("./routes/authRoutes");
-app.use("/api/auth", authRoutes);
-const nutritionRoutes = require("./routes/nutritionRoutes");
-app.use("/api/nutrition", nutritionRoutes);
+app.use(apiLimiter);
+app.use(express.json({ limit: '1mb' }));
 
-// Messages (chat) API
-const messageRoutes = require("./routes/messageRoutes");
-app.use("/api/messages", messageRoutes);
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/messages', require('./routes/messageRoutes'));
+app.use('/api/foods', require('./routes/foodRoutes'));
+app.use('/api/meals', require('./routes/mealRoutes'));
+app.use('/api/nutrition', require('./routes/nutritionRoutes')); // older daily diet record
+app.use('/api/fitness', require('./routes/fitnessRoutes'));
+app.use('/api/goals', require('./routes/goalRoutes'));
+app.use('/api/assessments', require('./routes/assessmentRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/gamification', require('./routes/gamificationRoutes'));
+app.use('/admin', require('./routes/adminRoutes'));
 
-// Mount new EquiLife routes
-// const workoutRoutes = require('./routes/workoutRoutes');
-const newMealRoutes = require("./routes/mealRoutes");
-const foodRoutes = require("./routes/foodRoutes");
-const fitnessRoutes = require("./routes/fitnessRoutes");
-
-// Foods endpoints (predefined + user custom)
-app.use("/api/foods", foodRoutes);
-
-// Meal logging and retrieval (snapshot-based)
-app.use("/api/meals", newMealRoutes);
-
-// Fitness/exercise endpoints (predefined + user custom + logging)
-app.use("/api/fitness", fitnessRoutes);
-
-// Existing workout routes kept as-is
-// app.use('/api/workouts', workoutRoutes);
-
-// Debug: inspect socket room members (dev only)
-try {
-  const { getRoomMembers } = require("./socket");
-  app.get("/debug/rooms/:room", (req, res) => {
-    const room = req.params.room;
-    const members = getRoomMembers(room);
-    res.json({ room, count: members.length, members });
-  });
-} catch (err) {
-  console.warn("Socket debug route not available:", err.message);
-}
-
-// Goals and Assessments routes
-const goalRoutes = require("./routes/goalRoutes");
-const assessmentRoutes = require("./routes/assessmentRoutes");
-app.use("/api/goals", goalRoutes);
-app.use("/api/assessments", assessmentRoutes);
-
-// Notifications
-const notificationRoutes = require("./routes/notificationRoutes");
-app.use("/api/notifications", notificationRoutes);
-// simple ping for debugging routing/proxy issues
-app.get("/api/notifications/ping", (req, res) =>
-  res.json({ ok: true, ts: Date.now() })
-);
-console.log("Notification routes mounted at /api/notifications");
-
-// Gamification
-const gamificationRoutes = require("./routes/gamificationRoutes");
-app.use("/api/gamification", gamificationRoutes);
-
-// Admin routes (community abuse management)
-const adminRoutes = require("./routes/adminRoutes");
-app.use("/admin", adminRoutes);
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;

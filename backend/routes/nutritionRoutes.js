@@ -1,10 +1,12 @@
-const express = require('express');
-const router = express.Router();
-const verifyToken = require('../middleware/authMiddleware');
+const router = require('express').Router();
 const controller = require('../controllers/nutritionController');
+const verifyToken = require('../middleware/authMiddleware');
+const validate = require('../middleware/validate');
+const { diet } = require('../validation/schemas');
 
-router.get('/', verifyToken, controller.getTodayDiet);
-router.post('/', verifyToken, controller.saveTodayDiet);
-router.get('/history', verifyToken, controller.getHistory);
+router.use(verifyToken);
+router.get('/', controller.getTodayDiet);
+router.post('/', validate({ body: diet.save }), controller.saveTodayDiet);
+router.get('/history', validate({ query: diet.history }), controller.getHistory);
 
 module.exports = router;

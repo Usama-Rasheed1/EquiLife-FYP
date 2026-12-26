@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const FoodSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, index: true },
+    name: { type: String, required: true },
     calories: { type: Number, required: true },
     protein: { type: Number, required: true },
     carbs: { type: Number, required: true },
@@ -13,6 +13,8 @@ const FoodSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+FoodSchema.index({ isCustom: 1, userId: 1 });
 
 // Foods are immutable in this model usage: application-level rule
 module.exports = mongoose.model('Food', FoodSchema);

@@ -12,16 +12,17 @@ const ExerciseLogSchema = new mongoose.Schema({
   duration: { type: Number, default: null },
   // For discrete exercises: reps/sets
   reps: { type: Number, default: null },
+  // Copied from the exercise, so the log still reads well if a custom exercise is deleted
+  name: { type: String },
+  type: { type: String, enum: ['continuous', 'discrete'] },
   // Calculated calories burned (snapshot at log time)
   caloriesBurned: { type: Number, required: true, min: 0 },
   createdAt: { type: Date, default: Date.now },
 });
 
-// Compound index for fast per-user/week lookups
-ExerciseLogSchema.index({ userId: 1, weekStart: 1 });
-
 // Prevent the same user from logging the same exerciseId for the same day and week more than once
-// This makes an exercise uniquely identified per user/day/week
+// This makes an exercise uniquely identified per user/day/week.
+// It starts with userId and weekStart, so it also serves the weekly view.
 ExerciseLogSchema.index({ userId: 1, weekStart: 1, day: 1, exerciseId: 1 }, { unique: true });
 
 module.exports = mongoose.model('ExerciseLog', ExerciseLogSchema);

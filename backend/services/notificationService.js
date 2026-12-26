@@ -48,7 +48,7 @@ async function unreadCount(userId) {
 }
 
 async function markRead(userId, notificationId) {
-  const n = await Notification.findOneAndUpdate({ _id: notificationId, userId }, { isRead: true }, { new: true });
+  const n = await Notification.findOneAndUpdate({ _id: notificationId, userId }, { isRead: true }, { returnDocument: 'after' });
   return n;
 }
 
@@ -59,10 +59,10 @@ async function createInitialNotifications(userId) {
   if (!u) return;
 
   // Welcome
-  const w = await createFromTemplate(userId, 'WELCOME', { preventDuplicateDays: 30 });
+  await createFromTemplate(userId, 'WELCOME', { preventDuplicateDays: 30 });
 
   // Profile reminder - don't duplicate if recently created
-  const p = await createFromTemplate(userId, 'PROFILE_REMINDER', { preventDuplicateDays: 30 });
+  await createFromTemplate(userId, 'PROFILE_REMINDER', { preventDuplicateDays: 30 });
 }
 
 module.exports = { createFromTemplate, fetchForUser, unreadCount, markRead, createInitialNotifications };

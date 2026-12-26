@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /**
  * Seed Script: Weekly Assessment Mock Data
  * 
@@ -19,10 +20,7 @@ const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/equilife";
 async function seedWeeklyAssessments() {
   try {
     console.log("Connecting to MongoDB...");
-    await mongoose.connect(mongoUri, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    await mongoose.connect(mongoUri);
     console.log("✓ Connected to MongoDB");
 
     // Determine target user for seeding
@@ -40,7 +38,7 @@ async function seedWeeklyAssessments() {
         testUser = await User.create({
           email: seedEmail,
           password: "hashedPassword123", // In real app, this would be hashed
-          name: "Test User",
+          fullName: "Test User",
         });
         console.log("✓ Test user created:", testUser._id);
       }

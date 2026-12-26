@@ -32,7 +32,9 @@ const gamificationSchema = new mongoose.Schema({
     lastActivity: Date
   }
 }, {
-  timestamps: true
+  timestamps: true,
+  // Two updates at the same moment: the second fails instead of awarding points twice
+  optimisticConcurrency: true
 });
 
 module.exports = mongoose.model('Gamification', gamificationSchema);

@@ -2,7 +2,10 @@ const Goal = require('../models/Goal');
 const User = require('../models/User');
 const AssessmentResult = require('../models/AssessmentResult');
 const DailyLog = require('../models/DailyLog');
+const ExerciseLog = require('../models/ExerciseLog');
 const predefinedGoals = require('../data/predefinedGoals');
+const AppError = require('../utils/AppError');
+const { DAY_MS, toDayKey, weekStartOf, dayInWeek } = require('../utils/dateUtils');
 
 // Helper function to calculate target value based on goal type and base value
 function calculateTargetValue(goalType, baseValue, improvementDirection) {
@@ -26,349 +29,193 @@ function calculateTargetValue(goalType, baseValue, improvementDirection) {
   return baseValue;
 }
 
-// Helper function to get current value for a goal type
+const MENTAL = { gad7: 'GAD-7', phq9: 'PHQ-9', ghq12: 'GHQ-12' };
+
+const latestResult = (userId, assessmentName) =>
+  AssessmentResult.findOne({ userId, assessmentName }).sort({ createdAt: -1 }).select('totalScore severityLabel createdAt').lean();
+
+/** Calories burned over the last seven days, today included. */
+async function caloriesBurnedLastWeek(userId) {
+  const today = toDayKey(new Date());
+  const from = toDayKey(new Date(Date.now() - 6 * DAY_MS));
+  // Seven days touch at most two Monday-to-Sunday weeks.
+  const logs = await ExerciseLog.find({ userId, weekStart: { $in: [weekStartOf(from), weekStartOf(today)] } })
+    .select('weekStart day caloriesBurned')
+    .lean();
+  if (!logs.length) return null;
+  const total = logs.reduce((sum, log) => {
+    const day = dayInWeek(log.weekStart, log.day);
+    return day >= from && day <= today ? sum + log.caloriesBurned : sum;
+  }, 0);
+  return Math.round(total * 10) / 10;
+}
+
+/** The user's current value for a goal type, or null if there is no data. 0 is a real value. */
 async function getCurrentValue(userId, goalType) {
   if (goalType === 'weight') {
-    const user = await User.findById(userId).select('weightKg');
-    return user?.weightKg || null;
-  } else if (goalType === 'gad7') {
-    const assessment = await AssessmentResult.findOne({ userId, assessmentName: 'GAD-7' })
-      .sort({ createdAt: -1 })
-      .lean();
-    return assessment?.totalScore || null;
-  } else if (goalType === 'phq9') {
-    const assessment = await AssessmentResult.findOne({ userId, assessmentName: 'PHQ-9' })
-      .sort({ createdAt: -1 })
-      .lean();
-    return assessment?.totalScore || null;
-  } else if (goalType === 'ghq12') {
-    const assessment = await AssessmentResult.findOne({ userId, assessmentName: 'GHQ-12' })
-      .sort({ createdAt: -1 })
-      .lean();
-    return assessment?.totalScore || null;
-  } else if (goalType === 'protein') {
-    const dailyLogs = await DailyLog.find({ userId })
-      .sort({ date: -1 })
-      .limit(7)
-      .lean();
-    if (dailyLogs.length > 0) {
-      const totalProtein = dailyLogs.reduce((sum, log) => sum + (log.totalProtein || 0), 0);
-      return totalProtein / dailyLogs.length;
-    }
-    return null;
-  } else if (goalType === 'calories_burned') {
-    const dailyLogs = await DailyLog.find({ userId })
-      .sort({ date: -1 })
-      .limit(7)
-      .lean();
-    if (dailyLogs.length > 0) {
-      const totalCalories = dailyLogs.reduce((sum, log) => sum + (log.totalCaloriesBurned || 0), 0);
-      return totalCalories;
-    }
-    return null;
+    const user = await User.findById(userId).select('weightKg').lean();
+    return user?.weightKg ?? null;
   }
+  if (MENTAL[goalType]) return (await latestResult(userId, MENTAL[goalType]))?.totalScore ?? null;
+  if (goalType === 'protein') {
+    const days = await DailyLog.find({ userId }).sort({ date: -1 }).limit(7).select('totalProtein').lean();
+    if (!days.length) return null;
+    return days.reduce((sum, day) => sum + (day.totalProtein || 0), 0) / days.length;
+  }
+  if (goalType === 'calories_burned') return caloriesBurnedLastWeek(userId);
   return null;
 }
 
-// Helper function to check if required base value exists
-async function hasRequiredBaseValue(userId, goalType) {
-  const currentValue = await getCurrentValue(userId, goalType);
-  return currentValue !== null && currentValue !== undefined;
+const NEEDS_DATA = 'Please add or update your weight, assessments, nutrition, or activity values to accurately start and track your goals.';
+
+/** The value a goal starts from. A target is a percentage of it, so it must be above zero. */
+async function getBaseValue(userId, goalType) {
+  const value = await getCurrentValue(userId, goalType);
+  if (value === null) throw new AppError(400, 'NEEDS_DATA', NEEDS_DATA);
+  if (value <= 0) {
+    throw new AppError(400, 'NO_ROOM_TO_IMPROVE', MENTAL[goalType]
+      ? 'Your latest score is already the best possible, so there is nothing to improve.'
+      : NEEDS_DATA);
+  }
+  return value;
 }
 
-// Map goal type to goal definition
-function getGoalDefinition(goalType) {
-  const goalDefinitions = {
-    'weight': {
-      title: 'Weight Goal',
-      description: 'Achieve your weight target',
-      metric: 'Weight (kg)',
-      improvementDirection: 'decrease' // Default, can be changed
-    },
-    'gad7': {
-      title: 'Control Anxiety',
-      description: 'Reduce anxiety levels based on GAD-7 assessment scores',
-      metric: 'GAD-7',
-      improvementDirection: 'decrease'
-    },
-    'phq9': {
-      title: 'Reduce Depression',
-      description: 'Improve mood based on PHQ-9 assessment scores',
-      metric: 'PHQ-9',
-      improvementDirection: 'decrease'
-    },
-    'ghq12': {
-      title: 'Improve General Mental Health',
-      description: 'Enhance overall wellbeing based on GHQ-12 scores',
-      metric: 'GHQ-12',
-      improvementDirection: 'decrease'
-    },
-    'protein': {
-      title: 'Build Muscle',
-      description: 'Gain muscle mass through increased protein intake',
-      metric: 'Protein Intake (g)',
-      improvementDirection: 'increase'
-    },
-    'calories_burned': {
-      title: 'Improve Daily Activity',
-      description: 'Increase weekly calories burned through regular exercise',
-      metric: 'Weekly Calories Burned',
-      improvementDirection: 'increase'
-    }
-  };
-  return goalDefinitions[goalType];
+const HEALTHY_BMI = 18.5;
+
+/** Never sets a target that would take someone below a healthy weight. */
+async function checkWeightTarget(userId, goalType, direction, target) {
+  if (goalType !== 'weight' || direction !== 'decrease') return;
+  const { heightCm } = await User.findById(userId).select('heightCm').lean();
+  if (heightCm && target / (heightCm / 100) ** 2 < HEALTHY_BMI) {
+    throw new AppError(400, 'TARGET_TOO_LOW', 'Losing 10% would take you below a healthy weight for your height. Please talk to a doctor before losing weight.');
+  }
 }
 
-// Start a new goal
+const findOwnGoal = async (req) => {
+  const goal = await Goal.findOne({ _id: req.valid.params.goalId, userId: req.user.id });
+  if (!goal) throw new AppError(404, 'NOT_FOUND', 'Goal not found');
+  return goal;
+};
+
+/** Saves a goal that must be the only active one of its type. */
+const saveAsActive = async (goal) => {
+  try {
+    await goal.save();
+  } catch (err) {
+    if (err.code === 11000) throw new AppError(409, 'GOAL_ALREADY_ACTIVE', 'You already have an active goal of this type.');
+    throw err;
+  }
+};
+
+const isActiveType = (userId, goalType) => Goal.exists({ userId, goalType, status: { $ne: 'completed' } });
+
+/** POST /api/goals/start */
 exports.startGoal = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { goalType, improvementDirection } = req.body;
+  const userId = req.user.id;
+  const { goalType, improvementDirection } = req.valid.body;
+  const template = predefinedGoals.find((g) => g.goalType === goalType);
+  if (await isActiveType(userId, goalType)) throw new AppError(409, 'GOAL_ALREADY_ACTIVE', 'You already have an active goal of this type.');
 
-    // Validate goal type exists in predefined goals
-    const predefinedGoal = predefinedGoals.find(g => g.goalType === goalType);
-    if (!predefinedGoal) {
-      return res.status(400).json({ message: 'Invalid goal type' });
-    }
-
-    // Check if required base value exists
-    const hasBaseValue = await hasRequiredBaseValue(userId, goalType);
-    if (!hasBaseValue) {
-      return res.status(400).json({ 
-        message: 'Please add or update your weight, assessments, nutrition, or activity values to accurately start and track your goals.' 
-      });
-    }
-
-    // Check if user already has an active goal of this type
-    const existingActiveGoal = await Goal.findOne({
-      userId,
-      goalType,
-      status: { $in: ['in_progress', 'almost_done', 'not_started'] }
-    });
-
-    if (existingActiveGoal) {
-      return res.status(400).json({ message: 'You already have an active goal of this type' });
-    }
-
-    // Get current value as base value
-    const baseValue = await getCurrentValue(userId, goalType);
-    if (baseValue === null || baseValue === undefined) {
-      return res.status(400).json({ 
-        message: 'Required base value not found. Please update your data first.' 
-      });
-    }
-
-    // Determine improvement direction (use provided or from predefined)
-    const dir = improvementDirection || predefinedGoal.improvementDirection;
-    
-    // Calculate target value
-    const targetValue = calculateTargetValue(goalType, baseValue, dir);
-
-    // Create goal
-    const goal = new Goal({
-      userId,
-      goalType,
-      title: predefinedGoal.title,
-      description: predefinedGoal.description,
-      metric: predefinedGoal.metric,
-      improvementDirection: dir,
-      baseValue,
-      targetValue,
-      currentValue: baseValue,
-      progress: 0,
-      status: 'in_progress',
-      activatedAt: new Date()
-    });
-
-    await goal.save();
-
-    return res.status(201).json({ goal });
-  } catch (err) {
-    console.error('Start goal error:', err);
-    return res.status(500).json({ message: 'Error starting goal' });
-  }
+  const baseValue = await getBaseValue(userId, goalType);
+  // Only weight can sensibly go either way.
+  const direction = goalType === 'weight' && improvementDirection ? improvementDirection : template.improvementDirection;
+  const targetValue = calculateTargetValue(goalType, baseValue, direction);
+  await checkWeightTarget(userId, goalType, direction, targetValue);
+  const gain = goalType === 'weight' && direction === 'increase';
+  const goal = new Goal({
+    userId,
+    goalType,
+    title: gain ? 'Gain Weight' : template.title,
+    description: gain ? 'Gain 10% of your body weight at a steady pace.' : template.description,
+    metric: template.metric,
+    improvementDirection: direction,
+    baseValue,
+    targetValue,
+    currentValue: baseValue,
+    progress: 0,
+    status: 'in_progress',
+  });
+  await saveAsActive(goal);
+  res.status(201).json({ ok: true, goal });
 };
 
-// Get all goals for a user
+async function refresh(goal) {
+  const currentValue = await getCurrentValue(goal.userId, goal.goalType);
+  if (currentValue === null || currentValue === goal.currentValue) return;
+  goal.currentValue = currentValue;
+  goal.updateProgress();
+  await goal.save();
+}
+
+/** GET /api/goals. Some values change just because days pass, so active goals are refreshed first. */
 exports.getGoals = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const goals = await Goal.find({ userId }).sort({ activatedAt: -1 });
-    return res.json({ goals });
-  } catch (err) {
-    console.error('Get goals error:', err);
-    return res.status(500).json({ message: 'Error fetching goals' });
-  }
+  const goals = await Goal.find({ userId: req.user.id }).sort({ activatedAt: -1 });
+  await Promise.all(goals.filter((g) => g.status !== 'completed').map((g) => refresh(g).catch((err) => console.error('[goals]', err.message))));
+  res.json({ ok: true, goals });
 };
 
-// Update progress for a specific goal
-exports.updateGoalProgress = async (goalId) => {
-  try {
-    const goal = await Goal.findById(goalId);
-    if (!goal) return;
-
-    const currentValue = await getCurrentValue(goal.userId, goal.goalType);
-    if (currentValue === null || currentValue === undefined) return;
-
-    goal.currentValue = currentValue;
-    goal.updateProgress();
-    await goal.save();
-  } catch (err) {
-    console.error('Update goal progress error:', err);
-  }
-};
-
-// Update progress for all active goals of a specific type
+/** Refreshes active goals of a type after new data. Never fails the request that saved the data. */
 exports.updateProgressForGoalType = async (userId, goalType) => {
   try {
-    const goals = await Goal.find({
-      userId,
-      goalType,
-      status: { $in: ['in_progress', 'almost_done', 'not_started'] }
-    });
-
-    for (const goal of goals) {
-      await exports.updateGoalProgress(goal._id);
-    }
+    const goals = await Goal.find({ userId, goalType, status: { $ne: 'completed' } });
+    for (const goal of goals) await refresh(goal);
   } catch (err) {
-    console.error('Update progress for goal type error:', err);
+    console.error('[goals]', err.message);
   }
 };
 
-// Restart a completed goal
+/** POST /api/goals/:goalId/restart */
 exports.restartGoal = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { goalId } = req.params;
+  const goal = await findOwnGoal(req);
+  if (goal.status !== 'completed') throw new AppError(400, 'NOT_COMPLETED', 'Only completed goals can be restarted.');
+  if (await isActiveType(goal.userId, goal.goalType)) throw new AppError(409, 'GOAL_ALREADY_ACTIVE', 'You already have an active goal of this type.');
 
-    const goal = await Goal.findOne({ _id: goalId, userId });
-    if (!goal) {
-      return res.status(404).json({ message: 'Goal not found' });
-    }
-
-    if (goal.status !== 'completed') {
-      return res.status(400).json({ message: 'Only completed goals can be restarted' });
-    }
-
-    // Check if required base value exists
-    const hasBaseValue = await hasRequiredBaseValue(userId, goal.goalType);
-    if (!hasBaseValue) {
-      return res.status(400).json({ 
-        message: 'Please add or update your weight, assessments, nutrition, or activity values to accurately start and track your goals.' 
-      });
-    }
-
-    // Get new base value
-    const newBaseValue = await getCurrentValue(userId, goal.goalType);
-    if (newBaseValue === null || newBaseValue === undefined) {
-      return res.status(400).json({ 
-        message: 'Required base value not found. Please update your data first.' 
-      });
-    }
-
-    // Calculate new target value
-    const newTargetValue = calculateTargetValue(goal.goalType, newBaseValue, goal.improvementDirection);
-
-    // Update goal
-    goal.previousCompletionAt = goal.completedAt;
-    goal.baseValue = newBaseValue;
-    goal.targetValue = newTargetValue;
-    goal.currentValue = newBaseValue;
-    goal.progress = 0;
-    goal.status = 'in_progress';
-    goal.completedAt = null;
-    goal.isRestarted = true;
-    goal.activatedAt = new Date();
-
-    await goal.save();
-
-    return res.json({ goal });
-  } catch (err) {
-    console.error('Restart goal error:', err);
-    return res.status(500).json({ message: 'Error restarting goal' });
-  }
+  const baseValue = await getBaseValue(goal.userId, goal.goalType);
+  const targetValue = calculateTargetValue(goal.goalType, baseValue, goal.improvementDirection);
+  await checkWeightTarget(goal.userId, goal.goalType, goal.improvementDirection, targetValue);
+  goal.set({
+    previousCompletionAt: goal.completedAt,
+    baseValue,
+    targetValue,
+    currentValue: baseValue,
+    progress: 0,
+    status: 'in_progress',
+    completedAt: null,
+    isRestarted: true,
+    activatedAt: new Date(),
+  });
+  await saveAsActive(goal);
+  res.json({ ok: true, goal });
 };
 
-// Get available goal types and their base value status
+/** GET /api/goals/available */
 exports.getAvailableGoals = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    
-    // Map predefined goals and check their status
-    const goalsWithStatus = await Promise.all(
-      predefinedGoals.map(async (goal) => {
-        const hasBaseValue = await hasRequiredBaseValue(userId, goal.goalType);
-        const hasActiveGoal = await Goal.exists({
-          userId,
-          goalType: goal.goalType,
-          status: { $in: ['in_progress', 'almost_done', 'not_started'] }
-        });
-        
-        return {
-          ...goal,
-          hasBaseValue,
-          hasActiveGoal,
-          canStart: hasBaseValue && !hasActiveGoal
-        };
-      })
-    );
-
-    return res.json({ availableGoals: goalsWithStatus });
-  } catch (err) {
-    console.error('Get available goals error:', err);
-    return res.status(500).json({ message: 'Error fetching available goals' });
-  }
+  const userId = req.user.id;
+  const [activeTypes, values] = await Promise.all([
+    Goal.distinct('goalType', { userId, status: { $ne: 'completed' } }),
+    Promise.all(predefinedGoals.map((g) => getCurrentValue(userId, g.goalType))),
+  ]);
+  const availableGoals = predefinedGoals.map((goal, i) => {
+    const hasBaseValue = values[i] !== null;
+    const hasActiveGoal = activeTypes.includes(goal.goalType);
+    return { ...goal, hasBaseValue, hasActiveGoal, currentValue: values[i], canStart: values[i] > 0 && !hasActiveGoal };
+  });
+  res.json({ ok: true, availableGoals });
 };
 
-// Get latest assessment scores for goal tracking
+/** GET /api/goals/latest-assessments */
 exports.getLatestAssessments = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    
-    const [gad7, phq9, ghq12] = await Promise.all([
-      AssessmentResult.findOne({ userId, assessmentName: 'GAD-7' })
-        .sort({ createdAt: -1 })
-        .select('totalScore severityLabel createdAt')
-        .lean(),
-      AssessmentResult.findOne({ userId, assessmentName: 'PHQ-9' })
-        .sort({ createdAt: -1 })
-        .select('totalScore severityLabel createdAt')
-        .lean(),
-      AssessmentResult.findOne({ userId, assessmentName: 'GHQ-12' })
-        .sort({ createdAt: -1 })
-        .select('totalScore severityLabel createdAt')
-        .lean()
-    ]);
-
-    return res.json({
-      latestAssessments: {
-        gad7: gad7 ? { score: gad7.totalScore, severity: gad7.severityLabel, date: gad7.createdAt } : null,
-        phq9: phq9 ? { score: phq9.totalScore, severity: phq9.severityLabel, date: phq9.createdAt } : null,
-        ghq12: ghq12 ? { score: ghq12.totalScore, severity: ghq12.severityLabel, date: ghq12.createdAt } : null
-      }
-    });
-  } catch (err) {
-    console.error('Get latest assessments error:', err);
-    return res.status(500).json({ message: 'Error fetching latest assessments' });
-  }
+  const entries = await Promise.all(
+    Object.entries(MENTAL).map(async ([key, name]) => {
+      const r = await latestResult(req.user.id, name);
+      return [key, r ? { score: r.totalScore, severity: r.severityLabel, date: r.createdAt } : null];
+    })
+  );
+  res.json({ ok: true, latestAssessments: Object.fromEntries(entries) });
 };
 
-// End/Delete a goal
+/** DELETE /api/goals/:goalId */
 exports.endGoal = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { goalId } = req.params;
-
-    const goal = await Goal.findOne({ _id: goalId, userId });
-    if (!goal) {
-      return res.status(404).json({ message: 'Goal not found' });
-    }
-
-    await Goal.findByIdAndDelete(goalId);
-    return res.json({ message: 'Goal ended successfully' });
-  } catch (err) {
-    console.error('End goal error:', err);
-    return res.status(500).json({ message: 'Error ending goal' });
-  }
+  await (await findOwnGoal(req)).deleteOne();
+  res.json({ ok: true, message: 'Goal ended' });
 };
-

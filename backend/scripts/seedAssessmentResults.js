@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /**
  * Seed Script: Assessment Results Mock Data
  * 
@@ -9,16 +10,14 @@ const mongoose = require("mongoose");
 const AssessmentResult = require("../models/AssessmentResult");
 const Assessment = require("../models/Assessment");
 const User = require("../models/User");
+const { severityFor } = require("../services/assessmentScoring");
 
 const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/equilife";
 
 async function seedAssessmentResults() {
   try {
     console.log("Connecting to MongoDB...");
-    await mongoose.connect(mongoUri, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    await mongoose.connect(mongoUri);
     console.log("✓ Connected to MongoDB");
 
     // Determine target user for seeding assessment results
@@ -37,10 +36,10 @@ async function seedAssessmentResults() {
       console.log("✓ Using seed user:", testUser._id);
     }
 
-    // Get assessments by code (safer - seed file sets `code` field)
-    const gad7 = await Assessment.findOne({ code: "gad7" });
-    const phq9 = await Assessment.findOne({ code: "phq9" });
-    const ghq12 = await Assessment.findOne({ code: "ghq12" });
+    // Get assessments by name
+    const gad7 = await Assessment.findOne({ name: "GAD-7" });
+    const phq9 = await Assessment.findOne({ name: "PHQ-9" });
+    const ghq12 = await Assessment.findOne({ name: "GHQ-12" });
 
     if (!gad7 || !phq9 || !ghq12) {
       console.log("❌ Assessments not found. Make sure assessments are seeded first (node scripts/seedAssessments.js).");
@@ -63,7 +62,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 2, 3: 1, 4: 1, 5: 1, 6: 0,
         },
-        severityLabel: "Mild",
       },
       {
         userId: testUser._id,
@@ -73,7 +71,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1, 8: 0,
         },
-        severityLabel: "Mild",
       },
       {
         userId: testUser._id,
@@ -83,7 +80,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 0,
         },
-        severityLabel: "Mild",
       },
       {
         userId: testUser._id,
@@ -93,7 +89,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 0, 4: 0, 5: 1, 6: 0, 7: 1, 8: 0,
         },
-        severityLabel: "Minimal",
       },
       {
         userId: testUser._id,
@@ -103,7 +98,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 0, 6: 0,
         },
-        severityLabel: "Mild",
       },
       {
         userId: testUser._id,
@@ -113,7 +107,6 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 1, 4: 0, 5: 0, 6: 0,
         },
-        severityLabel: "Minimal",
       },
       {
         userId: testUser._id,
@@ -123,11 +116,12 @@ async function seedAssessmentResults() {
         answers: {
           0: 1, 1: 1, 2: 1, 3: 0, 4: 0, 5: 0, 6: 0, 7: 1, 8: 0,
         },
-        severityLabel: "Minimal",
       },
     ];
 
-    const inserted = await AssessmentResult.insertMany(mockResults);
+    const inserted = await AssessmentResult.insertMany(
+      mockResults.map((r) => ({ ...r, severityLabel: severityFor(r.assessmentName, r.totalScore) }))
+    );
     console.log("✓ Inserted", inserted.length, "assessment result records");
 
     console.log("\n📋 Assessment Results Added:");

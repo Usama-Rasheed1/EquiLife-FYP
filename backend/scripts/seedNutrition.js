@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /*
 Seed script for nutrition (Diet) collection.
 Usage: NODE_ENV=development node backend/scripts/seedNutrition.js
@@ -11,7 +12,7 @@ const Diet = require('../models/Diet');
 
 async function connect() {
   const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/equilife';
-  await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
+  await mongoose.connect(uri);
   console.log('Connected to', uri);
 }
 
@@ -85,7 +86,7 @@ async function seed() {
           totals
         };
 
-        await Diet.findOneAndUpdate({ user: user._id, date }, doc, { upsert: true, new: true, setDefaultsOnInsert: true });
+        await Diet.findOneAndUpdate({ user: user._id, date }, doc, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
       }
     }
 

@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 /**
  * Seed Script: Create a comprehensive 5-week dataset for one user.
  * - Creates DailyLog entries (calories/macros) for each day across 5 weeks
@@ -24,6 +25,7 @@ const WeeklyAssessmentSummary = require('../models/WeeklyAssessmentSummary');
 const Goal = require('../models/Goal');
 const Gamification = require('../models/Gamification');
 const Assessment = require('../models/Assessment');
+const { severityFor } = require('../services/assessmentScoring');
 
 const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/fyp-equilife';
 
@@ -35,17 +37,16 @@ function dateToYMD(d) {
 }
 
 async function connect() {
-  // Note: modern MongoDB driver ignores useNewUrlParser/useUnifiedTopology options
   await mongoose.connect(mongoUri);
 }
     
 async function findUser() {
   const seedUserId = process.env.SEED_USER_ID;
-  const seedEmail = ('usamara760@gmail.com').trim().toLowerCase();
+  const seedEmail = (process.env.SEED_USER_EMAIL || '').trim().toLowerCase();
+  if (!seedUserId && !seedEmail) throw new Error('Set SEED_USER_ID or SEED_USER_EMAIL to choose the user.');
   let user = null;
   if (seedUserId) user = await User.findById(seedUserId).lean();
   if (!user && seedEmail) user = await User.findOne({ email: seedEmail }).lean();
-  if (!user) user = await User.findOne().lean();
   if (!user) throw new Error('No user found to seed');
   return user;
 }
@@ -71,7 +72,7 @@ async function upsertDailyAndDiet(user, targetDate, caloriesBurned = 200) {
     totalCarbs: macros.totals.carbs,
     totalFat: macros.totals.fats,
     totalCaloriesBurned: caloriesBurned
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
   // Upsert Diet
   await Diet.findOneAndUpdate({ user: user._id, date: targetDate }, {
@@ -81,7 +82,7 @@ async function upsertDailyAndDiet(user, targetDate, caloriesBurned = 200) {
     lunch: macros.lunch,
     dinner: macros.dinner,
     totals: macros.totals
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 }
 
 // Create ExerciseLog for the day
@@ -96,7 +97,7 @@ async function upsertExercise(user, targetDate, dayName, weekStartStr, caloriesB
     weekStart: weekStartStr,
     duration: 30,
     caloriesBurned
-  }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 }
 
 async function seed() {
@@ -156,7 +157,7 @@ async function seed() {
         phqScore,
         ghqScore,
         lastUpdatedAt: new Date()
-      }, { upsert: true, new: true, setDefaultsOnInsert: true });
+      }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
       // Create AssessmentResult and Attempt for each assessment
       async function createAssessment(name, score, assessmentDoc) {
@@ -168,7 +169,7 @@ async function seed() {
           assessmentName: name,
           totalScore: score,
           answers: {},
-          severityLabel: (name === 'GAD-7' ? (score <=4 ? 'Minimal' : score<=9 ? 'Mild' : 'Moderate') : ''),
+          severityLabel: severityFor(name, score),
           createdAt: takenAt
         }).catch(()=>null);
 
@@ -178,7 +179,7 @@ async function seed() {
           userId: user._id,
           assessmentType: name,
           score,
-          severity: 'N/A',
+          severity: severityFor(name, score),
           takenAt,
           weekStartDate: weekStart,
           dayOfWeek
@@ -203,7 +204,7 @@ async function seed() {
       currentValue: (user.weightKg || 80) - 1,
       progress: 50,
       status: 'in_progress'
-    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
     // Create gamification profile
     await Gamification.findOneAndUpdate({ userId: user._id }, {
@@ -212,7 +213,7 @@ async function seed() {
       activeChallenges: [],
       completedChallenges: [],
       streak: { current: 7, longest: 14, lastActivity: new Date() }
-    }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
 
     console.log('Seeding complete for 5 weeks');
     process.exit(0);

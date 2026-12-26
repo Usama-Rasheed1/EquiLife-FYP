@@ -8,18 +8,16 @@ const weeklyAssessmentSummarySchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     weekNumber: {
       type: Number,
       required: true,
       min: 1,
     },
-    // Canonical start date for the week (UTC midnight). Some indexes rely on this field.
+    // Canonical start date for the week (UTC midnight). Decides which week a new score belongs to.
     weekStartDate: {
       type: Date,
       default: null,
-      index: true,
     },
     // Single assessment score per week (null if not taken that week)
     gadScore: {

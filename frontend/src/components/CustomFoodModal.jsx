@@ -91,8 +91,9 @@ const CustomFoodModal = ({ isOpen, onClose, onAddFood, mealType }) => {
             },
             body: JSON.stringify(foodObject),
           });
-          const created = await createResp.json();
-          if (!createResp.ok) throw new Error(created.message || 'Failed to create custom food');
+          const createdBody = await createResp.json();
+          if (!createResp.ok) throw new Error(createdBody.message || 'Failed to create custom food');
+          const created = createdBody.food;
 
           // 2) Log meal for today to the selected mealType
           const today = new Date().toISOString().slice(0,10);

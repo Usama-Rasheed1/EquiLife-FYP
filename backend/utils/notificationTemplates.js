@@ -20,13 +20,13 @@ module.exports = {
     title: 'Weekly Mental Health Check-in',
     message: 'It\'s time for your weekly mental health assessment. Share how you\'re feeling to get tailored suggestions.',
     type: 'reminder',
-    action: { name: 'open_assessment', target: '/assessment' }
+    action: { name: 'open_assessment', target: '/dashboard/assessment' }
   },
   BIWEEKLY_FITNESS: {
     id: 'BIWEEKLY_FITNESS',
     title: 'Update Fitness & Meals',
     message: 'Has your fitness routine or meals changed recently? Update your activity and meal logs to keep recommendations accurate.',
     type: 'reminder',
-    action: { name: 'open_fitness', target: '/fitness' }
+    action: { name: 'open_fitness', target: '/dashboard/fitness' }
   }
 };

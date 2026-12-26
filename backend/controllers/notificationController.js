@@ -1,41 +1,32 @@
+const Notification = require('../models/Notification');
 const notificationService = require('../services/notificationService');
+const AppError = require('../utils/AppError');
+const { paginate } = require('../utils/pagination');
 
+/** GET /api/notifications?page=&limit= */
 exports.getNotifications = async (req, res) => {
-  try {
-    const userId = req.user && req.user.id;
-    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    const notes = await notificationService.fetchForUser(userId);
-    const count = await notificationService.unreadCount(userId);
-    return res.json({ notifications: notes, unreadCount: count });
-  } catch (err) {
-    console.error('Get notifications error', err);
-    return res.status(500).json({ message: 'Error fetching notifications' });
-  }
+  const userId = req.user.id;
+  const [{ items, pagination }, unreadCount] = await Promise.all([
+    paginate(Notification, { userId }, req.valid.query, (q) => q.sort({ createdAt: -1, _id: -1 })),
+    notificationService.unreadCount(userId),
+  ]);
+  res.json({ ok: true, notifications: items, unreadCount, pagination });
 };
 
+/** GET /api/notifications/unreadCount */
 exports.getUnreadCount = async (req, res) => {
-  try {
-    const userId = req.user && req.user.id;
-    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    const count = await notificationService.unreadCount(userId);
-    return res.json({ unreadCount: count });
-  } catch (err) {
-    console.error('Unread count error', err);
-    return res.status(500).json({ message: 'Error fetching unread count' });
-  }
+  res.json({ ok: true, unreadCount: await notificationService.unreadCount(req.user.id) });
 };
 
+/** POST /api/notifications/:id/read */
 exports.markAsRead = async (req, res) => {
-  try {
-    const userId = req.user && req.user.id;
-    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    const id = req.params.id;
-    const n = await notificationService.markRead(userId, id);
-    if (!n) return res.status(404).json({ message: 'Notification not found' });
-    const count = await notificationService.unreadCount(userId);
-    return res.json({ notification: n, unreadCount: count });
-  } catch (err) {
-    console.error('Mark read error', err);
-    return res.status(500).json({ message: 'Error marking notification as read' });
-  }
+  const notification = await notificationService.markRead(req.user.id, req.valid.params.id);
+  if (!notification) throw new AppError(404, 'NOT_FOUND', 'Notification not found');
+  res.json({ ok: true, notification, unreadCount: await notificationService.unreadCount(req.user.id) });
+};
+
+/** POST /api/notifications/init: creates the welcome messages if they are missing */
+exports.init = async (req, res) => {
+  await notificationService.createInitialNotifications(req.user.id);
+  res.json({ ok: true, message: 'Initial notifications created' });
 };

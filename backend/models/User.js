@@ -49,18 +49,24 @@ const userSchema = new mongoose.Schema({
   // Email verification status (required for OTP flow)
   isVerified: { type: Boolean, default: false },
   // User role for access control
-  role: { type: String, enum: ["user", "admin", "super admin", "superadmin"], default: "user" }
-}, { timestamps: true });
+  role: { type: String, enum: ["user", "admin", "super admin", "superadmin"], default: "user" },
+  // Goes up when the password changes, which ends every earlier session
+  tokenVersion: { type: Number, default: 0 }
+}, {
+  timestamps: true,
+  // Never send these to a client, whatever the route selects
+  toJSON: { transform: (_doc, ret) => { delete ret.password; delete ret.tokenVersion; delete ret.__v; return ret; } }
+});
 
 // hash password automatically when created/changed
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
-  next();
+  if (!this.isNew) this.tokenVersion = (this.tokenVersion || 0) + 1;
 });
 
 // Auto-calculate BMI and BMR using existing formulas when height/weight are available
-userSchema.pre("save", function (next) {
+userSchema.pre("save", function () {
   // Auto-calculate age from dob if available
   if (this.dob) {
     const birthDate = new Date(this.dob);
@@ -105,17 +111,20 @@ userSchema.pre("save", function (next) {
       }
     }
   }
-  next();
 });
 
 // Remove use_xp field if it exists (cleanup for old documents)
 // This ensures the deprecated field is never saved, even if present in the document
-userSchema.pre("save", function (next) {
+userSchema.pre("save", function () {
   if (this.get('use_xp') !== undefined) {
     this.set('use_xp', undefined);
     this.$unset('use_xp');
   }
-  next();
 });
+
+// Leaderboard and rank
+userSchema.index({ role: 1, totalPoints: -1 });
+// Admin lists, newest first
+userSchema.index({ role: 1, createdAt: -1 });
 
 module.exports = mongoose.model("User", userSchema);

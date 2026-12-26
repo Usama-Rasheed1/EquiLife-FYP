@@ -1,3 +1,4 @@
+require('./helpers/localOnly'); // writes demo data
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Gamification = require('../models/Gamification');

@@ -1,65 +1,13 @@
-# Components Usage Guide
+# Components
 
-## Layout Component
-The `Layout` component provides a complete page structure with sidebar and navbar. It automatically handles:
-- Active page highlighting based on current route
-- Navigation between pages
-- User information display
+The colours, type and rules are in [DESIGN.md](../../../DESIGN.md).
 
-### Usage with Layout (Recommended)
-```jsx
-import Layout from "../components/Layout";
+| Where | What |
+|---|---|
+| `ui/` | Building blocks for every screen: buttons, fields, dialogs, loading, empty and error states |
+| `public/` | Frame, content and FAQ of the pages for visitors |
+| `Layout.jsx` | Frame of the signed-in pages: menu, notifications, settings |
+| `Protected.jsx` | Lets only signed-in people with the right role in, and loads their profile |
+| `*Dialog.jsx`, `*Modal.jsx` | One window each, such as logging food or taking a check-in |
 
-const MyPage = () => {
-  return (
-    <Layout>
-      <div>Your page content here</div>
-    </Layout>
-  );
-};
-```
-
-### Usage without Layout (Advanced)
-If you need more control, you can use Sidebar and Navbar separately:
-
-```jsx
-import React, { useState } from "react";
-import Sidebar from "../components/Sidebar";
-import Navbar from "../components/Navbar";
-
-const MyPage = () => {
-  const [activePage, setActivePage] = useState("dashboard");
-
-  return (
-    <div className="flex h-screen">
-      <Sidebar activePage={activePage} onPageChange={setActivePage} />
-      <div className="flex-1 flex flex-col">
-        <Navbar userName="Your Name" />
-        <main className="flex-1 bg-gray-50 p-4">
-          Your content here
-        </main>
-      </div>
-    </div>
-  );
-};
-```
-
-## Props
-
-### Layout Props
-- `children`: React elements to render in the main content area
-- `userName`: (optional) User name to display in navbar (default: "Usama Rasheed")
-
-### Sidebar Props
-- `activePage`: Current active page ID
-- `onPageChange`: Function to call when a navigation item is clicked
-
-### Navbar Props
-- `userName`: User name to display in the navbar
-
-## Available Pages
-- dashboard
-- assessment
-- fitness
-- nutrition
-- community
+To add a page: write it in `src/pages`, add its route in `src/App.jsx`, load its data with `useLoad` and show it with `Loaded`.

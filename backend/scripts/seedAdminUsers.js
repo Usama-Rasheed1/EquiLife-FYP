@@ -1,54 +1,34 @@
+/**
+ * Creates the first super admin, or gives an existing account that role.
+ * There are no built-in passwords. Set these just for this command:
+ *
+ *   ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD (at least 8 characters)
+ *
+ * The password of an existing account is left alone.
+ */
+require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../models/User');
-require('dotenv').config();
+const { auth } = require('../validation/schemas');
 
-const seedAdminUsers = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('Connected to MongoDB');
+async function main() {
+  if (!process.env.MONGO_URI) throw new Error('Set MONGO_URI first.');
+  const input = auth.register.safeParse({
+    email: process.env.ADMIN_EMAIL,
+    fullName: process.env.ADMIN_NAME || 'Super Admin',
+    password: process.env.ADMIN_PASSWORD,
+  });
+  if (!input.success) throw new Error(`Set ADMIN_EMAIL and ADMIN_PASSWORD. ${input.error.issues[0].message}`);
 
-    // Admin users with hardcoded roles
-    const adminUsers = [
-      { 
-        fullName: 'System Admin', 
-        email: 'admin@equilife.com', 
-        password: 'admin123',
-        role: 'admin',
-        isVerified: true
-      },
-      { 
-        fullName: 'Super Admin', 
-        email: 'superadmin@equilife.com', 
-        password: 'superadmin123',
-        role: 'super admin',
-        isVerified: true
-      }
-    ];
+  await mongoose.connect(process.env.MONGO_URI);
+  const { email, fullName, password } = input.data;
+  const existing = await User.findOne({ email });
+  const user = existing || new User({ email, fullName, password });
+  user.set({ role: 'super admin', isVerified: true });
+  await user.save();
+  console.log(existing ? 'That account is now a super admin. Its password did not change.' : 'Super admin created.');
+}
 
-    for (const userData of adminUsers) {
-      // Check if user already exists
-      let user = await User.findOne({ email: userData.email });
-      
-      if (!user) {
-        // Create new admin user
-        user = new User(userData);
-        await user.save();
-        console.log(`Created ${userData.role}: ${userData.fullName} (${userData.email})`);
-      } else {
-        // Update existing user's role
-        user.role = userData.role;
-        user.isVerified = userData.isVerified;
-        await user.save();
-        console.log(`Updated ${userData.role}: ${userData.fullName} (${userData.email})`);
-      }
-    }
-
-    console.log('Admin users seeding completed successfully!');
-    process.exit(0);
-  } catch (error) {
-    console.error('Error seeding admin users:', error);
-    process.exit(1);
-  }
-};
-
-seedAdminUsers();
+main()
+  .catch((err) => { console.error(err.message); process.exitCode = 1; })
+  .finally(() => mongoose.disconnect());
